@@ -21,10 +21,35 @@ export const ROOF = {inner: 10.2, outer: WALL_RADIUS + 0.4, innerHeight: 4.8, ou
 // the south gap in the wall, where the torii stands (half-width, radians): about 4.5 m wide
 export const GATE_HALF_ANGLE = 2.25 / WALL_RADIUS;
 export const BAMBOO = {inner: 7.2, outer: 9.4};
-export const TREE = {center: [0, 0], height: 6.5, crown: 3.4};
+// the cherry: its crown spreads about this far from the trunk (blender/festival.py, scaled 1.3)
+export const TREE = {center: [0, 0], height: 6.5, crown: 5.6, scale: 1.3};
 
 // angle 0 is north, growing clockwise (east)
 export const ringPoint = (angle, radius) => [Math.sin(angle) * radius, -Math.cos(angle) * radius];
+
+// A small deterministic random, so the garden looks the same on every visit.
+const seeded = (seed) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+
+// The garden's moss mounds, rocks and stone lanterns, shared by the scene and the map.
+export const GARDEN_STONES = (() => {
+  const random = seeded(23);
+  const moss = Array.from({length: 7}, (_, i) => {
+    const angle = (i / 7) * Math.PI * 2 + random() * 0.4;
+    const radius = 3.2 + random() * 3;
+    return {position: ringPoint(angle, radius), scale: [1.2 + random() * 1.4, 1, 0.8 + random()], rotation: random() * Math.PI};
+  });
+  const rocks = Array.from({length: 9}, (_, i) => {
+    const angle = (i / 9) * Math.PI * 2 + 0.3;
+    const radius = 4 + random() * 2.6;
+    const size = 0.7 + random() * 0.7;
+    return {position: ringPoint(angle, radius), scale: [size, size * (0.8 + random() * 0.5), size], rotation: random() * Math.PI * 2};
+  });
+  const lanterns = [{position: [3.4, 3.6], rotation: 0}, {position: [-4.2, -2.6], rotation: 0.6}];
+  return {moss, rocks, lanterns};
+})();
 const inward = (angle) => normalize([-Math.sin(angle), Math.cos(angle)]);
 
 const DEG = Math.PI / 180;

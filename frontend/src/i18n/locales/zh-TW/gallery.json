@@ -208,7 +208,8 @@
     "stairs": "樓梯",
     "chest": "寶箱",
     "formalGarden": "庭院",
-    "fountain": "噴泉"
+    "fountain": "噴泉",
+    "cherry": "櫻花樹"
   },
   "notice": {
     "gardenOpen": "找到庭院的鑰匙！門已打開，可以出去逛逛了"

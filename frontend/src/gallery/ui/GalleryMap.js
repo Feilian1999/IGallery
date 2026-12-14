@@ -10,6 +10,7 @@ import * as festival from "../layout/festival";
 import * as parkour from "../layout/parkour";
 import {runtime} from "../runtime";
 import {useGalleryStore} from "../store";
+import {SEASONS} from "../themes";
 import {travelToArtwork} from "../actions";
 
 // An ink-and-watercolor floor plan. Walls are drawn twice with a displacement
@@ -33,23 +34,55 @@ const artMarkerPoint = (placement, inset) => [
   placement.position[2] + placement.normal[1] * inset,
 ];
 
-// The walled garden out of the door: lawns, the avenue, the plaza and fountain.
+// The walled garden out of the door, as laid out in layout/mainHall: the paved
+// terrace behind its balustrade, the gravel avenue between low hedges and lamps,
+// the plaza round the fountain, flower beds, topiaries, and trees inside the
+// boundary hedge. Plants take the season's colors.
 const GardenPlan = ({id}) => {
   const {t} = useTranslation("gallery");
+  const season = SEASONS[useGalleryStore((state) => state.season)] || SEASONS.spring;
   const {front, halfWidth, depth, terrace, avenueHalfWidth, fountain} = GARDEN;
+  const pieces = mainHall.GARDEN_PIECES;
+  const green = "#8fbf6a";
+  const stone = "#f2ede4";
   return (
     <g>
-      <rect x={-halfWidth} y={front} width={halfWidth * 2} height={depth} fill="#8fbf6a" fillOpacity="0.1"
-        stroke="#8fbf6a" strokeOpacity="0.55" strokeWidth="0.5" filter={`url(#${id}-ink)`} />
-      <rect x={-terrace.halfWidth} y={front} width={terrace.halfWidth * 2} height={terrace.depth} fill="#f2ede4" fillOpacity="0.1" />
-      <rect x={-avenueHalfWidth} y={front + terrace.depth} width={avenueHalfWidth * 2} height={depth - terrace.depth} fill="#f2ede4" fillOpacity="0.12" />
-      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.plaza} fill="#f2ede4" fillOpacity="0.1" />
-      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.radius} fill="#7fd8ff" fillOpacity="0.25" stroke="#7fd8ff" strokeOpacity="0.6" strokeWidth="0.1" />
-      {mainHall.GARDEN_PIECES.trees.map(([x, z]) => (
-        <circle key={`${x}:${z}`} cx={x} cy={z} r="0.9" fill="#8fbf6a" fillOpacity="0.3" />
+      <rect x={-halfWidth} y={front} width={halfWidth * 2} height={depth} fill={green} fillOpacity="0.1" />
+      {/* the boundary hedge */}
+      {mainHall.GARDEN_WALLS.map(([[x1, z1], [x2, z2]], i) => (
+        <line key={i} x1={x1} y1={z1} x2={x2} y2={z2} stroke={green} strokeOpacity="0.6" strokeWidth="0.9" strokeLinecap="round" filter={`url(#${id}-ink)`} />
       ))}
-      <text x={fountain.center[0]} y={fountain.center[1] + 0.3} className="map-svg__note" textAnchor="middle">{t("map.fountain")}</text>
-      <text x={0} y={front + depth - 2.6} className="map-svg__note" textAnchor="middle">{t("map.formalGarden")}</text>
+      <rect x={-terrace.halfWidth} y={front} width={terrace.halfWidth * 2} height={terrace.depth} fill={stone} fillOpacity="0.12" />
+      <rect x={-avenueHalfWidth} y={front + terrace.depth} width={avenueHalfWidth * 2} height={depth - terrace.depth} fill={stone} fillOpacity="0.1" />
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.plaza} fill={stone} fillOpacity="0.1" />
+      {/* the balustrade along the terrace edge, on its piers */}
+      {pieces.balustrades.map(([[x1, z1], [x2, z2]], i) => (
+        <line key={i} x1={x1} y1={z1} x2={x2} y2={z2} stroke={stone} strokeOpacity="0.55" strokeWidth="0.18" />
+      ))}
+      {[...pieces.piers, pieces.endPier].map(([x, z], i) => (
+        <rect key={i} x={x - 0.26} y={z - 0.26} width="0.52" height="0.52" fill={stone} fillOpacity="0.6" />
+      ))}
+      {pieces.hedges.map(([x, z], i) => (
+        <rect key={i} x={x - 0.42} y={z - 1.02} width="0.84" height="2.04" rx="0.2" fill={green} fillOpacity="0.55" />
+      ))}
+      {pieces.shrubs.map(([x, z], i) => (
+        <circle key={i} cx={x} cy={z} r="0.75" fill={season.flowers[i % season.flowers.length]} fillOpacity="0.45" />
+      ))}
+      {pieces.topiaries.map(([x, z], i) => (
+        <circle key={i} cx={x} cy={z} r="0.5" fill={green} fillOpacity="0.7" stroke={green} strokeWidth="0.08" />
+      ))}
+      {pieces.trees.map(([x, z]) => (
+        <circle key={`${x}:${z}`} cx={x} cy={z} r="1.6" fill={green} fillOpacity="0.28" stroke={green} strokeOpacity="0.4" strokeWidth="0.08" filter={`url(#${id}-ink)`} />
+      ))}
+      {pieces.lamps.map(([x, z], i) => (
+        <circle key={i} cx={x} cy={z} r="0.22" fill="#ffd27f" filter={`url(#${id}-glow)`} />
+      ))}
+      {/* the fountain: basin, the tiers, and the jet */}
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.radius} fill="#7fd8ff" fillOpacity="0.25" stroke={stone} strokeOpacity="0.6" strokeWidth="0.14" />
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.radius * 0.45} fill="#7fd8ff" fillOpacity="0.2" stroke={stone} strokeOpacity="0.45" strokeWidth="0.08" />
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r="0.25" fill="#c9f1ff" />
+      <text x={fountain.center[0]} y={fountain.center[1] + fountain.radius + 0.9} className="map-svg__note" textAnchor="middle">{t("map.fountain")}</text>
+      <text x={0} y={front + depth - 2.4} className="map-svg__note" textAnchor="middle">{t("map.formalGarden")}</text>
     </g>
   );
 };
@@ -143,21 +176,88 @@ const ParkourPlan = ({id}) => {
   );
 };
 
+// The festival courtyard: the walkway with its benches and lanterns between the
+// back wall and the garden, and in the garden the bamboo, rocks in raked gravel,
+// moss, two stone lanterns, and the cherry spreading over the middle.
+const CHERRY_PUFFS = Array.from({length: 13}, (_, i) => {
+  const angle = (i / 13) * Math.PI * 2 + (i % 2) * 0.12;
+  return {angle, reach: 0.72 + ((i * 37) % 11) / 50, size: 0.3 + ((i * 53) % 7) / 60};
+});
+
+const CherryCrown = ({id}) => {
+  const {t} = useTranslation("gallery");
+  const {center, crown} = festival.TREE;
+  return (
+    <g transform={`translate(${center[0]} ${center[1]})`}>
+      {/* the puffs merge into one cloud: opaque inside the group, see-through as a whole */}
+      <g opacity="0.42" filter={`url(#${id}-ink)`}>
+        <circle r={crown * 0.78} fill="#f4a3c2" />
+        {CHERRY_PUFFS.map(({angle, reach, size}) => (
+          <circle key={angle} cx={Math.cos(angle) * crown * reach} cy={Math.sin(angle) * crown * reach} r={crown * size} fill="#f4a3c2" />
+        ))}
+      </g>
+      {CHERRY_PUFFS.filter((_, i) => i % 3 === 0).map(({angle, reach}) => (
+        <circle key={angle} cx={Math.cos(angle + 0.2) * crown * reach * 0.8} cy={Math.sin(angle + 0.2) * crown * reach * 0.8} r={crown * 0.12}
+          fill="#ffe3ec" fillOpacity="0.35" />
+      ))}
+      {/* the four limbs from the trunk */}
+      {[0.4, 1.95, 3.5, 5.0].map((angle) => (
+        <line key={angle} x1="0" y1="0" x2={Math.cos(angle) * crown * 0.55} y2={Math.sin(angle) * crown * 0.55}
+          stroke="#7a4a3a" strokeOpacity="0.8" strokeWidth="0.22" strokeLinecap="round" />
+      ))}
+      <circle r="0.35" fill="#6b3f31" />
+      <text y={crown * 0.42} className="map-svg__note" textAnchor="middle">{t("map.cherry")}</text>
+    </g>
+  );
+};
+
 const FestivalPlan = ({id}) => {
   const {t} = useTranslation("gallery");
-  const {WALL_RADIUS, GARDEN_RADIUS, BAMBOO, TORII, GATE_HALF_ANGLE} = festival;
+  const {WALL_RADIUS, GARDEN_RADIUS, BAMBOO, TORII, GATE_HALF_ANGLE, POST_ANGLES, POST_RADIUS, BENCH_ANGLES, BENCH_RADIUS, BENCH, GARDEN_STONES} = festival;
   // the back wall as an arc, open to the south
   const [sx, sz] = festival.ringPoint(Math.PI + GATE_HALF_ANGLE, WALL_RADIUS);
   const [ex, ez] = festival.ringPoint(Math.PI - GATE_HALF_ANGLE, WALL_RADIUS);
   const wall = `M${sx.toFixed(2)} ${sz.toFixed(2)} A${WALL_RADIUS} ${WALL_RADIUS} 0 1 1 ${ex.toFixed(2)} ${ez.toFixed(2)}`;
+  const degrees = (angle) => (angle * 180) / Math.PI;
   return (
     <g>
       <circle r={WALL_RADIUS} fill={`url(#${id}-wash)`} />
       <path d={wall} fill="none" stroke="var(--g-accent)" strokeWidth="0.16" strokeLinecap="round" filter={`url(#${id}-ink)`} />
+      {/* benches with red felt, and lantern posts, round the garden's edge */}
+      {BENCH_ANGLES.map((angle) => {
+        const [x, z] = festival.ringPoint(angle, BENCH_RADIUS + BENCH.depth / 2);
+        return (
+          <rect key={angle} x={-BENCH.length / 2} y={-BENCH.depth / 2} width={BENCH.length} height={BENCH.depth} rx="0.08"
+            fill="#c0392b" fillOpacity="0.55" transform={`translate(${x} ${z}) rotate(${degrees(angle)})`} />
+        );
+      })}
+      {POST_ANGLES.map((angle) => {
+        const [x, z] = festival.ringPoint(angle, POST_RADIUS);
+        return <circle key={angle} cx={x} cy={z} r="0.2" fill="#ffb36b" filter={`url(#${id}-glow)`} />;
+      })}
+      {/* raked gravel: rings across the garden, and ripples round every rock */}
       <circle r={GARDEN_RADIUS} fill="#d8d1c3" fillOpacity="0.08" stroke="#f2ede4" strokeOpacity="0.5" strokeWidth="0.08" />
+      {[2.2, 3.1, 4.0, 4.9, 5.8, 6.7].map((radius) => (
+        <circle key={radius} r={radius} fill="none" stroke="#f2ede4" strokeOpacity="0.1" strokeWidth="0.05" />
+      ))}
       <circle r={(BAMBOO.inner + BAMBOO.outer) / 2} fill="none" stroke="#8fbf6a" strokeOpacity="0.4" strokeWidth={BAMBOO.outer - BAMBOO.inner} strokeDasharray="0.2 0.6" />
-      <circle r="1.8" fill="#e7848f" fillOpacity="0.35" />
-      <text y="0.25" className="map-svg__note" textAnchor="middle">{t("map.garden")}</text>
+      {GARDEN_STONES.moss.map(({position: [x, z], scale, rotation}, i) => (
+        <ellipse key={i} cx="0" cy="0" rx={scale[0] * 0.75} ry={scale[2] * 0.75} fill="#7d9a4a" fillOpacity="0.35"
+          transform={`translate(${x} ${z}) rotate(${degrees(-rotation)})`} />
+      ))}
+      {GARDEN_STONES.rocks.map(({position: [x, z], scale, rotation}, i) => (
+        <g key={i} transform={`translate(${x} ${z}) rotate(${degrees(-rotation)})`}>
+          <circle r={scale[0] * 0.85} fill="none" stroke="#f2ede4" strokeOpacity="0.18" strokeWidth="0.05" />
+          <ellipse rx={scale[0] * 0.5} ry={scale[2] * 0.38} fill="#9a948b" fillOpacity="0.75" />
+        </g>
+      ))}
+      {GARDEN_STONES.lanterns.map(({position: [x, z]}, i) => (
+        <g key={i} transform={`translate(${x} ${z})`}>
+          <circle r="0.7" fill="#ffcf7a" fillOpacity="0.25" filter={`url(#${id}-glow)`} />
+          <polygon points="0.32,0 0.16,0.28 -0.16,0.28 -0.32,0 -0.16,-0.28 0.16,-0.28" fill="#b9b2a6" />
+        </g>
+      ))}
+      <CherryCrown id={id} />
       <g transform={`translate(${TORII.center[0]} ${TORII.center[1]})`}>
         <circle r="1.1" fill="#ffb36b" fillOpacity="0.2" filter={`url(#${id}-glow)`} />
         <line x1={-TORII.width / 2} y1="0" x2={TORII.width / 2} y2="0" stroke="#c0392b" strokeWidth="0.3" strokeLinecap="round" />

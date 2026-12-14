@@ -4,7 +4,7 @@ import * as THREE from "three";
 import {useFrame} from "@react-three/fiber";
 import {useTranslation} from "react-i18next";
 import {
-  WALL_RADIUS, WALL_HEIGHT, GARDEN_RADIUS, POST_RADIUS, BENCH_RADIUS, ROOF, GATE_HALF_ANGLE, BAMBOO, TREE,
+  WALL_RADIUS, WALL_HEIGHT, GARDEN_RADIUS, POST_RADIUS, BENCH_RADIUS, ROOF, GATE_HALF_ANGLE, BAMBOO, TREE, GARDEN_STONES,
   SLOT_ANGLES, POST_ANGLES, BENCH_ANGLES, TORII, PORTAL, WALKWAY_MID, ringPoint,
 } from "../layout/festival";
 import {useGalleryStore, getGalleryState} from "../store";
@@ -457,21 +457,7 @@ const ROCK_MODELS = ["RockBoulder", "RockStanding", "RockFlat"];
 
 const Garden = ({nodes}) => {
   const gravel = React.useMemo(gravelTexture, []);
-  const {moss, rocks} = React.useMemo(() => {
-    const random = seeded(23);
-    const moss = Array.from({length: 7}, (_, i) => {
-      const angle = (i / 7) * Math.PI * 2 + random() * 0.4;
-      const radius = 3.2 + random() * 3;
-      return {position: ringPoint(angle, radius), scale: [1.2 + random() * 1.4, 1, 0.8 + random()], rotation: random() * Math.PI};
-    });
-    const rocks = Array.from({length: 9}, (_, i) => {
-      const angle = (i / 9) * Math.PI * 2 + 0.3;
-      const radius = 4 + random() * 2.6;
-      const size = 0.7 + random() * 0.7;
-      return {position: ringPoint(angle, radius), scale: [size, size * (0.8 + random() * 0.5), size], rotation: random() * Math.PI * 2};
-    });
-    return {moss, rocks};
-  }, []);
+  const {moss, rocks, lanterns} = GARDEN_STONES;
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
@@ -498,8 +484,9 @@ const Garden = ({nodes}) => {
             position={[item.position[0], 0, item.position[1]]} rotation={[0, item.rotation, 0]} scale={item.scale} castShadow />
         );
       })}
-      <StoneLantern nodes={nodes} position={[3.4, 0, 3.6]} />
-      <StoneLantern nodes={nodes} position={[-4.2, 0, -2.6]} rotation={0.6} />
+      {lanterns.map((lantern, i) => (
+        <StoneLantern key={i} nodes={nodes} position={[lantern.position[0], 0, lantern.position[1]]} rotation={lantern.rotation} />
+      ))}
     </group>
   );
 };
@@ -550,29 +537,46 @@ const Bamboo = ({nodes}) => {
   return <instancedMesh ref={mesh} args={[nodes.Bamboo.geometry, nodes.Bamboo.material, stalks.length]} castShadow />;
 };
 
-// A cherry in full bloom (櫻): a short trunk splitting into arching limbs under
-// clouds of blossom, wrapped in cards of five-petalled flowers (blender/festival.py),
-// with petals drifting down from it.
-const TREE_SCALE = 1.3;
-const PETALS = 140;
-// where petals fall: around and under the crown, in the model's meters times TREE_SCALE
-const PETAL_SPREAD = 4.6;
-const PETAL_TOP = 6.2;
+// A cherry in full bloom (櫻): a short trunk splitting into arching limbs that fork
+// down to fine drooping twigs, with tufts of blossom cards all along them, each card
+// a painted cluster of flowers (blender/festival.py), and petals drifting down.
+const PETALS = 180;
+// where petals fall: around and under the crown
+const PETAL_SPREAD = 5.8;
+const PETAL_TOP = 7.6;
+// The blossom atlas's side in texels. Far away, mipmapping averages each card's
+// flowers with the gaps between them, so alpha sinks under the cutoff and the crown
+// thins out; scaling alpha up with the mip level keeps it as full as it is close up.
+const ATLAS_SIZE = 1024;
+const MIP_ALPHA = 0.32;
+
+const keepCoverage = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <alphatest_fragment>", `
+    vec2 texel = vMapUv * ${ATLAS_SIZE.toFixed(1)};
+    float mip = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
+    diffuseColor.a *= 1.0 + mip * ${MIP_ALPHA.toFixed(2)};
+    #include <alphatest_fragment>`);
+};
 
 const CherryTree = ({nodes}) => {
   const blossoms = React.useMemo(() => {
     const material = nodes.CherryBlossoms.material.clone();
+    // the file marks the cards as blended, which loads them without depth writes:
+    // cut out instead, and write depth, or the sky drawn after paints over them
     material.transparent = false;
+    material.depthWrite = true;
     material.alphaTest = 0.5;
     material.side = THREE.DoubleSide;
     material.emissive = new THREE.Color("#ffb7cf");
     material.emissiveMap = material.map;
-    material.emissiveIntensity = 0.12;
+    material.emissiveIntensity = 0.16;
+    material.onBeforeCompile = keepCoverage;
+    material.customProgramCacheKey = () => "blossom-coverage";
     return material;
   }, [nodes]);
   React.useEffect(() => () => blossoms.dispose(), [blossoms]);
   return (
-    <group position={[TREE.center[0], 0, TREE.center[1]]} scale={TREE_SCALE}>
+    <group position={[TREE.center[0], 0, TREE.center[1]]} scale={TREE.scale}>
       <mesh geometry={nodes.CherryTree.geometry} material={nodes.CherryTree.material} castShadow />
       <mesh geometry={nodes.CherryBlossoms.geometry} material={blossoms} />
     </group>

@@ -208,7 +208,8 @@
     "stairs": "階段",
     "chest": "宝箱",
     "formalGarden": "庭",
-    "fountain": "噴水"
+    "fountain": "噴水",
+    "cherry": "桜の木"
   },
   "notice": {
     "gardenOpen": "庭の鍵を見つけた！扉が開いたので、外を散策できます"

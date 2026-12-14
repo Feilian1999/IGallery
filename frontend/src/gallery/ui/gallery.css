@@ -630,12 +630,14 @@
 }
 
 .map-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
 
 .map-tab {
-  flex: 1;
+  padding: 0 8px;
+  white-space: nowrap;
   height: 34px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);

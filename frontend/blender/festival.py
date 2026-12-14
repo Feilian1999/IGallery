@@ -476,64 +476,123 @@ def build_bamboo():
 
 # --- cherry tree (櫻) -------------------------------------------------------------------------
 
-def blossom_card_image(size=512, seed=11):
-    """A sprig of cherry blossom on a transparent ground: five notched petals per
-    flower, pale at the rim, deeper pink toward a crimson eye with stamens, and a
-    few bronze-green young leaves. Drawn with numpy, packed into the file."""
+# Built the way real-time foliage usually is: the blossom is not a solid crown with
+# flowers stuck on it, but tufts of crossed alpha cards growing along the fine twigs,
+# each card a painted cluster of flowers, with normals pointing out from the whole
+# crown so the cards shade together as one soft volume.
+
+ATLAS_TILES = 2  # tiles per side of the blossom atlas
+
+
+def blossom_atlas(size=1024, seed=11):
+    """Four tiles of cherry blossom on a transparent ground, each a few umbels of
+    flowers on short stalks with buds and bronze young leaves: two bright tiles for
+    the crown's surface, a deeper one, and a shaded one for its inside. Drawn with
+    numpy, packed into the file."""
     import numpy as np
     rng = np.random.default_rng(seed)
     rgba = np.zeros((size, size, 4), dtype=np.float32)
-    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    tile = size // ATLAS_TILES
 
-    def paint(mask, color, alpha=1.0):
-        a = np.clip(mask, 0, 1)[..., None] * alpha
-        rgba[..., :3] = rgba[..., :3] * (1 - a) + np.asarray(color, dtype=np.float32) * a
-        rgba[..., 3:] = np.maximum(rgba[..., 3:], a)
-
-    def srgb_lin(hex_color):
+    def lin(hex_color):
         return np.array(srgb(hex_color), dtype=np.float32)
 
-    # young leaves first, so flowers sit over them
-    for _ in range(7):
-        cx, cy = rng.uniform(0.2, 0.8, 2) * size
-        angle = rng.uniform(0, np.pi * 2)
-        length, width = rng.uniform(0.1, 0.16) * size, rng.uniform(0.035, 0.05) * size
+    def window(cx, cy, reach):
+        x0, x1 = int(max(cx - reach, 0)), int(min(cx + reach + 1, size))
+        y0, y1 = int(max(cy - reach, 0)), int(min(cy + reach + 1, size))
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        return (slice(y0, y1), slice(x0, x1)), xx, yy
+
+    def paint(region, mask, color):
+        a = np.clip(mask, 0, 1)[..., None]
+        target = rgba[region]
+        color = np.broadcast_to(np.asarray(color, dtype=np.float32), target[..., :3].shape)
+        target[..., :3] = target[..., :3] * (1 - a) + color * a
+        target[..., 3:] = np.maximum(target[..., 3:], a)
+
+    def stalk(a, b, width, color):
+        reach = max(abs(b[0] - a[0]), abs(b[1] - a[1])) / 2 + width * 2
+        region, xx, yy = window((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, reach)
+        d = np.array(b) - np.array(a)
+        t = np.clip(((xx - a[0]) * d[0] + (yy - a[1]) * d[1]) / max(d @ d, 1e-6), 0, 1)
+        dist = np.hypot(xx - (a[0] + d[0] * t), yy - (a[1] + d[1] * t))
+        paint(region, (width - dist) / 1.2, color)
+
+    def leaf(cx, cy, angle, length, width, color):
+        region, xx, yy = window(cx, cy, length + 2)
         u = (xx - cx) * np.cos(angle) + (yy - cy) * np.sin(angle)
         v = -(xx - cx) * np.sin(angle) + (yy - cy) * np.cos(angle)
         t = np.clip(u / length, 0, 1)
-        inside = (np.abs(v) < width * np.sin(np.pi * t) ** 0.8) & (u > 0) & (u < length)
-        leaf = srgb_lin("#6d8a3a") * 0.6 + srgb_lin("#a0602e") * 0.4
-        paint(inside.astype(np.float32), leaf * 0.9)
-    # flowers, back to front, in a loose dome
-    count = 46
-    for i in range(count):
-        r = size * 0.38 * np.sqrt(rng.uniform(0, 1))
-        theta = rng.uniform(0, np.pi * 2)
-        cx, cy = size / 2 + r * np.cos(theta), size / 2 + r * np.sin(theta)
-        radius = rng.uniform(0.07, 0.1) * size
-        spin = rng.uniform(0, np.pi * 2)
+        half = width * np.sin(np.pi * t) ** 0.7
+        mask = np.clip((half - np.abs(v)) / 1.2, 0, 1) * (u > 0) * (u < length)
+        shade = 0.85 + 0.15 * (v > 0)
+        paint(region, mask, color * shade[..., None])
+        stalk((cx, cy), (cx + np.cos(angle) * length * 0.85, cy + np.sin(angle) * length * 0.85), 0.8, color * 0.7)
+
+    def flower(cx, cy, radius, spin, tone):
+        region, xx, yy = window(cx, cy, radius * 1.1 + 2)
         dx, dy = xx - cx, yy - cy
         dist = np.hypot(dx, dy) / radius
         phi = (np.arctan2(dy, dx) - spin) % (2 * np.pi / 5) - np.pi / 5
-        # a rounded petal with a small notch at its tip
-        edge = np.cos(phi * 1.35) ** 0.55 - 0.16 * np.exp(-(phi / 0.09) ** 2)
-        petal = np.clip((edge - dist) * radius / 1.5, 0, 1)
-        depth = 0.78 + 0.22 * (i / count)
-        rim, heart = srgb_lin("#ffe6ef"), srgb_lin("#ee86ad")
+        # rounded petals, each with a notch at its tip and a gap to its neighbours
+        edge = np.cos(phi * 1.3) ** 0.5 - 0.17 * np.exp(-(phi / 0.08) ** 2)
+        edge = edge * (1 - 0.32 * np.exp(-((np.pi / 5 - np.abs(phi)) / 0.07) ** 2) * np.clip(dist * 1.6 - 0.4, 0, 1))
+        petal = np.clip((edge - dist) * radius / 1.2, 0, 1)
         mix = np.clip(dist / np.maximum(edge, 1e-3), 0, 1)[..., None]
-        color = (heart * (1 - mix) + rim * mix) * depth
-        # veins toward the center
-        vein = 1 - 0.08 * (np.abs(np.sin(phi * 9)) < 0.25) * (dist < 0.8)
-        color = color * vein[..., None]
-        a = petal[..., None]
-        rgba[..., :3] = rgba[..., :3] * (1 - a) + color * a
-        rgba[..., 3:] = np.maximum(rgba[..., 3:], a)
-        paint(np.clip((0.26 - dist) * radius / 1.5, 0, 1), srgb_lin("#c23a64") * depth)
-        for k in range(6):
-            angle = spin + k * np.pi / 3 + 0.3
-            sx, sy = cx + np.cos(angle) * radius * 0.33, cy + np.sin(angle) * radius * 0.33
-            paint(np.clip((radius * 0.06 - np.hypot(xx - sx, yy - sy)) / 1.2, 0, 1), srgb_lin("#f4d36b"))
-    image = bpy.data.images.new("BlossomCard", size, size, alpha=True)
+        base, middle, rim = lin("#f2a6c1"), lin("#fcdbe5"), lin("#fff8fa")
+        color = np.where(mix < 0.45, base + (middle - base) * (mix / 0.45), middle + (rim - middle) * ((mix - 0.45) / 0.55))
+        # the faint veins, and each petal cupped a little darker on one side
+        vein = 1 - 0.07 * (np.abs(np.sin(phi * 11)) < 0.2) * (dist < 0.85)
+        cup = 1 - 0.08 * np.clip(phi / (np.pi / 5), 0, 1)
+        paint(region, petal, color * (vein * cup * tone)[..., None])
+        paint(region, (0.17 - dist) * radius / 1.2, lin("#de7097") * tone)
+        for k in range(9):
+            angle = spin + k * 2 * np.pi / 9 + 0.2
+            reach = radius * rng.uniform(0.3, 0.4)
+            tip = (cx + np.cos(angle) * reach, cy + np.sin(angle) * reach)
+            stalk((cx, cy), tip, 0.55, lin("#f5c6d4") * tone)
+            region2, x2, y2 = window(tip[0], tip[1], 3)
+            paint(region2, (radius * 0.055 - np.hypot(x2 - tip[0], y2 - tip[1])) / 1.0, lin("#e8b43c") * tone)
+
+    def bud(cx, cy, angle, length, tone):
+        region, xx, yy = window(cx, cy, length)
+        u = (xx - cx) * np.cos(angle) + (yy - cy) * np.sin(angle)
+        v = -(xx - cx) * np.sin(angle) + (yy - cy) * np.cos(angle)
+        mask = np.clip((1 - (u / length) ** 2 - (v / (length * 0.55)) ** 2) * length / 1.5, 0, 1)
+        paint(region, mask, lin("#e2608c") * tone)
+
+    # tile: (how bright, how many leaves)
+    variants = [(1.0, 2), (0.96, 2), (0.88, 3), (0.76, 4)]
+    for index, (tone, leaves) in enumerate(variants):
+        ox, oy = (index % ATLAS_TILES) * tile, (index // ATLAS_TILES) * tile
+        center = np.array([ox + tile / 2, oy + tile / 2])
+        stem, leaf_green = lin("#6e4a33") * tone, (lin("#7c8a3a") * 0.55 + lin("#a5552c") * 0.45) * tone
+        for _ in range(leaves):
+            angle = rng.uniform(0, 2 * np.pi)
+            start = center + np.array([np.cos(angle), np.sin(angle)]) * tile * 0.06
+            leaf(start[0], start[1], angle, tile * rng.uniform(0.2, 0.28), tile * rng.uniform(0.05, 0.07), leaf_green)
+        # umbels: three to five flowers on stalks from one point, back ones first and darker
+        umbels = []
+        for k in range(9):
+            angle = k * 2 * np.pi / 8 + rng.uniform(-0.35, 0.35)
+            reach = tile * (0.04 if k == 8 else rng.uniform(0.15, 0.27))
+            umbels.append(center + np.array([np.cos(angle), np.sin(angle)]) * reach)
+        flowers = []
+        for u, point in enumerate(umbels):
+            count = rng.integers(4, 6)
+            for f in range(count):
+                angle = rng.uniform(0, 2 * np.pi)
+                spot = point + np.array([np.cos(angle), np.sin(angle)]) * tile * rng.uniform(0.04, 0.08)
+                stalk(tuple(point), tuple(spot), 1.1, stem)
+                if f == count - 1 and rng.uniform() < 0.6:
+                    bud(spot[0], spot[1], angle, tile * 0.03, tone)
+                else:
+                    flowers.append((spot, rng.uniform(0.048, 0.064) * tile, rng.uniform(0, 2 * np.pi)))
+        flowers.sort(key=lambda item: -np.hypot(*(item[0] - center)))
+        for i, (spot, radius, spin) in enumerate(flowers):
+            depth = 0.84 + 0.16 * i / max(len(flowers) - 1, 1)
+            flower(spot[0], spot[1], radius, spin, tone * depth)
+    image = bpy.data.images.new("BlossomAtlas", size, size, alpha=True)
     image.colorspace_settings.name = "sRGB"
     # numpy rows run top-down; Blender's run bottom-up. Store sRGB-encoded color.
     out = rgba[::-1].copy()
@@ -544,72 +603,73 @@ def blossom_card_image(size=512, seed=11):
 
 
 def build_cherry_tree():
-    """A wide, spreading cherry: a short trunk splitting into arching limbs whose
-    tips droop under clouds of blossom. The clouds are lumpy volumes with the
-    blossom material, wrapped in cards of flowers that break their outline."""
+    """A wide, spreading cherry: a short trunk splitting into arching limbs that fork
+    down to fine drooping twigs, and tufts of blossom cards all along the twigs."""
     rng = random.Random(23)
-    bark, flowers = M.cherry_bark("CherryBarkSrc"), M.blossom("BlossomSrc")
+    bark = M.cherry_bark("CherryBarkSrc")
     wood = bmesh.new()
-    tips = []
+    # where blossom grows: points along the twigs and the way the twig runs there
+    anchors = []
+    sides = {0: 12, 1: 8, 2: 6, 3: 5, 4: 4}
+    children = {0: 3, 1: 3, 2: 2, 3: 2}
 
     def grow(start, direction, length, radius, depth):
+        steps = 6 if depth < 3 else 4
         points = [Vector(start)]
         d = Vector(direction).normalized()
-        steps = 7
-        for i in range(steps):
+        for _ in range(steps):
             # limbs reach outward and, further out, bow down under their own weight
-            d = (d + Vector((rng.uniform(-0.2, 0.2), 0.12 - 0.09 * depth, rng.uniform(-0.2, 0.2)))).normalized()
+            d = (d + Vector((rng.uniform(-0.22, 0.22), 0.1 - 0.12 * depth, rng.uniform(-0.22, 0.22)))).normalized()
             points.append(points[-1] + d * length / steps)
-        radii = [radius * (1 - 0.5 * i / steps) for i in range(steps + 1)]
-        tube(wood, points, radii, sides=12 if depth == 0 else 8 if depth == 1 else 6)
-        if depth == 3:
-            tips.append((points[-1], d))
+        radii = [max(radius * (1 - 0.55 * i / steps), 0.006) for i in range(steps + 1)]
+        tube(wood, points, radii, sides=sides[depth])
+        if depth >= 2:
+            for point in points[steps // 2:]:
+                anchors.append((point, d))
+        if depth == 4:
             return
-        if depth >= 1:
-            tips.append((points[len(points) // 2], d))
-        for k in range(3 if depth == 0 else 2):
+        for _ in range(children[depth]):
             angle = rng.uniform(0, 2 * math.pi)
-            spread = Vector((math.cos(angle), 0, math.sin(angle))) * rng.uniform(0.5, 1.0)
-            grow(points[-1] - d * 0.04, d + spread, length * rng.uniform(0.6, 0.8), radii[-1] * 0.9, depth + 1)
+            spread = Vector((math.cos(angle), rng.uniform(-0.05, 0.3), math.sin(angle))) * rng.uniform(0.6, 1.1)
+            at = rng.randint(steps // 2, steps)
+            grow(points[at] - d * 0.02, d + spread, length * rng.uniform(0.55, 0.72), radii[at] * 0.85, depth + 1)
 
     # a flared root and a short trunk that splits into limbs
     lathe(wood, [(0.0, -0.05), (0.55, -0.05), (0.42, 0.04), (0.33, 0.14), (0.28, 0.4), (0.0, 0.5)], 16)
     tube(wood, [Vector((0, 0.2, 0)), Vector((0.05, 0.9, 0.02)), Vector((0.0, 1.5, -0.04))], [0.3, 0.26, 0.24], sides=14)
     for k in range(4):
         angle = k * math.pi / 2 + rng.uniform(-0.35, 0.35)
-        lean = Vector((math.cos(angle) * 0.85, 1.0, math.sin(angle) * 0.85))
-        grow((math.cos(angle) * 0.06, 1.4, math.sin(angle) * 0.06), lean, rng.uniform(2.0, 2.4), 0.17, 0)
-    trunk = link("CherryWood", wood, bark, smooth_angle=70)
+        lean = Vector((math.cos(angle) * 1.25, 0.85, math.sin(angle) * 1.25))
+        grow((math.cos(angle) * 0.06, 1.4, math.sin(angle) * 0.06), lean, rng.uniform(2.5, 2.9), 0.17, 0)
+    tree = link("CherryTree", wood, bark, smooth_angle=70)
+    bake_set("Cherry", [tree], 1024, ao_distance=0.8, ao_strength=0.35)
 
-    # blossom clouds around the tips, flattened so the crown reads as a broad canopy
-    bm = bmesh.new()
-    clouds = []
-    for tip, d in tips:
-        for j in range(2):
-            center = tip + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.15, 0.3), rng.uniform(-0.4, 0.4)))
-            size = rng.uniform(0.5, 0.78)
-            clouds.append((center, size))
-            geom = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-            offset = Vector((rng.random() * 40, rng.random() * 40, rng.random() * 40))
-            for vert in geom["verts"]:
-                n = vert.co.normalized()
-                lumps = 1 + 0.2 * noise.noise(n * 2.5 + offset) + 0.1 * noise.noise(n * 6 + offset)
-                r = size * lumps
-                vert.co = G(center.x + n.x * r * 1.15, center.y + n.z * r * 0.72, center.z - n.y * r * 1.15)
-    crown = link("CherryCrown", bm, flowers, smooth_angle=80)
-    bake_set("Cherry", [trunk, crown], 1024, ao_distance=0.8, ao_strength=0.35)
-    tree = join("CherryTree", [trunk, crown])
+    # the crown's shape, as an ellipsoid round the anchors, for shading and normals
+    points = [p for p, _ in anchors]
+    middle = sum(points, Vector()) / len(points)
+    extent = Vector([max(abs(p[i] - middle[i]) for p in points) * 1.05 for i in range(3)])
 
-    # cards of flowers over every cloud, facing outward, lit as if they were the cloud's surface
+    def outward(p):
+        q = p - middle
+        return Vector((q.x / extent.x ** 2, q.y / extent.y ** 2, q.z / extent.z ** 2)).normalized()
+
+    def inside(p):
+        q = p - middle
+        return math.sqrt((q.x / extent.x) ** 2 + (q.y / extent.y) ** 2 + (q.z / extent.z) ** 2)
+
     cards = bmesh.new()
     uv = cards.loops.layers.uv.new("UVMap")
     normals = []
-    for center, size in clouds:
-        for k in range(40):
-            n = Vector((rng.gauss(0, 1), rng.gauss(0, 1) + 0.35, rng.gauss(0, 1))).normalized()
-            spot = center + Vector((n.x * size * 1.15, n.y * size * 0.72, n.z * size * 1.15)) * rng.uniform(0.85, 1.12)
-            half = rng.uniform(0.32, 0.5)
-            facing = (n + Vector((rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35)))).normalized()
+    square = ((-1, -1), (-1, 1), (1, 1), (1, -1))
+    rng.shuffle(anchors)
+    for point, d in anchors[:1400]:
+        tuft = point + Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.02, 0.12), rng.uniform(-0.1, 0.1)))
+        out = outward(tuft)
+        depth = inside(tuft)
+        for _ in range(rng.randint(4, 5)):
+            spot = tuft + Vector((rng.gauss(0, 0.09), rng.gauss(0, 0.07), rng.gauss(0, 0.09)))
+            half = rng.uniform(0.18, 0.27)
+            facing = (out * 0.7 + Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()).normalized()
             side = facing.cross(Vector((0, 1, 0)))
             if side.length < 1e-3:
                 side = Vector((1, 0, 0))
@@ -617,13 +677,17 @@ def build_cherry_tree():
             up = side.cross(facing).normalized()
             roll = rng.uniform(0, 2 * math.pi)
             side, up = side * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - side * math.sin(roll)
-            # wound so the card's front faces out, the same way as its normals
-            square = ((-1, -1), (-1, 1), (1, 1), (1, -1))
+            # the crown's surface gets the bright tiles, its inside and underside the deeper ones
+            low = (spot.y - middle.y) / extent.y < -0.35
+            tile = rng.choice((0, 1)) if depth > 0.8 and not low else 2 if depth > 0.6 else 3
+            tu, tv = tile % ATLAS_TILES, tile // ATLAS_TILES
             corners = [spot + (side * sx + up * sy) * half for sx, sy in square]
+            # wound so the card's front faces out, the same way as its normals
             face = cards.faces.new([cards.verts.new(G(c.x, c.y, c.z)) for c in corners])
-            for loop, (sx, sy) in zip(face.loops, square):
-                u, v = (sx + 1) / 2, (sy + 1) / 2
-                loop[uv].uv = (u, v)
+            for loop, (sx, sy), corner in zip(face.loops, square, corners):
+                # atlas rows run top-down in the drawing and bottom-up in UVs
+                loop[uv].uv = ((tu + (sx + 1) / 2) / ATLAS_TILES, 1 - (tv + 1 - (sy + 1) / 2) / ATLAS_TILES)
+                n = (outward(corner) * 0.8 + facing * 0.2).normalized()
                 normals.append(G(n.x, n.y, n.z).normalized())
     mesh = bpy.data.meshes.new("CherryBlossoms")
     cards.to_mesh(mesh)
@@ -634,7 +698,7 @@ def build_cherry_tree():
     tree_nodes = material.node_tree
     bsdf = next(n for n in tree_nodes.nodes if n.type == "BSDF_PRINCIPLED")
     texture = tree_nodes.nodes.new("ShaderNodeTexImage")
-    texture.image = blossom_card_image()
+    texture.image = blossom_atlas()
     tree_nodes.links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
     tree_nodes.links.new(texture.outputs["Alpha"], bsdf.inputs["Alpha"])
     bsdf.inputs["Roughness"].default_value = 0.8

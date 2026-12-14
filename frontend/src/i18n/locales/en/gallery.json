@@ -208,7 +208,8 @@
     "stairs": "Stairs",
     "chest": "Chest",
     "formalGarden": "Garden",
-    "fountain": "Fountain"
+    "fountain": "Fountain",
+    "cherry": "Cherry tree"
   },
   "notice": {
     "gardenOpen": "You found the garden key! The door is open, go out and explore"

@@ -214,17 +214,3 @@ def cherry_bark(name="CherryBark"):
     height = n.math("ADD", n.math("MULTIPLY", dashes, 0.5), n.math("MULTIPLY", n.noise(p, 30.0, 3.0), 0.25))
     return n.finish(color, 0.45, 0.0, n.bump(height, 0.35, 0.004))
 
-
-def blossom(name="Blossom"):
-    """Clouds of cherry blossom: pale pink florets with deeper hearts, a few young leaves in the shade beneath."""
-    n = Nodes(name)
-    p = n.coords(1.0)
-    florets = n.voronoi(n.coords(1.0), 42.0)
-    clumps = n.noise(p, 5.0, 5.0, 0.6)
-    pink = n.mix(srgb("#f08db3"), srgb("#ffd6e5"), n.math("ADD", n.math("MULTIPLY", clumps, 0.5), n.math("MULTIPLY", florets, 0.7)))
-    pink = n.mix(pink, srgb("#fff0f5"), n.math("MULTIPLY", n.ramp(florets, 0.55, 0.85), 0.7))
-    leaves = n.mix(srgb("#5c6b2e"), srgb("#8a5a2e"), n.noise(p, 20.0, 3.0))
-    leafy = n.math("MULTIPLY", n.ramp(n.up(), -0.2, -0.8), 0.7)
-    color = n.mix(pink, leaves, leafy)
-    height = n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", 1.0, florets), 0.7), n.math("MULTIPLY", clumps, 0.5))
-    return n.finish(color, 0.8, 0.0, n.bump(height, 0.9, 0.02))
