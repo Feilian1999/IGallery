@@ -16,11 +16,14 @@ import {travelToArtwork} from "../actions";
 // filter so they read as hand-drawn; artworks are round thumbnails; your walk is
 // a dotted trail of footsteps; you are a glowing comet.
 const VIEW = {
-  main: {x: -15.5, y: -15.5, width: 31, height: 27},
+  main: {x: -9, y: -18.5, width: 18, height: 38},
   parkour: {x: parkour.BOUNDS.minX - 5, y: parkour.BOUNDS.minZ - 1, width: parkour.BOUNDS.maxZ - parkour.BOUNDS.minZ + 2, height: parkour.BOUNDS.maxZ - parkour.BOUNDS.minZ + 2},
   annex: {x: -(annex.RADIUS + 1.5), y: -(annex.RADIUS + 1.5), width: (annex.RADIUS + 1.5) * 2, height: (annex.RADIUS + 1.5) * 2},
   festival: {x: -(festival.WALL_RADIUS + 1.5), y: -(festival.WALL_RADIUS + 1.5), width: (festival.WALL_RADIUS + 1.5) * 2, height: (festival.WALL_RADIUS + 1.5) * 2},
 };
+// with the garden open the main hall's plan takes it in too
+const {GARDEN} = mainHall;
+VIEW.mainWithGarden = {x: -GARDEN.halfWidth - 1, y: -18.5, width: GARDEN.halfWidth * 2 + 2, height: GARDEN.front + GARDEN.depth + 20};
 const ART_RADIUS = 0.95;
 
 const toPath = (points) => points.map(([x, z], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${z.toFixed(2)}`).join(" ") + " Z";
@@ -30,22 +33,52 @@ const artMarkerPoint = (placement, inset) => [
   placement.position[2] + placement.normal[1] * inset,
 ];
 
+// The walled garden out of the door: lawns, the avenue, the plaza and fountain.
+const GardenPlan = ({id}) => {
+  const {t} = useTranslation("gallery");
+  const {front, halfWidth, depth, terrace, avenueHalfWidth, fountain} = GARDEN;
+  return (
+    <g>
+      <rect x={-halfWidth} y={front} width={halfWidth * 2} height={depth} fill="#8fbf6a" fillOpacity="0.1"
+        stroke="#8fbf6a" strokeOpacity="0.55" strokeWidth="0.5" filter={`url(#${id}-ink)`} />
+      <rect x={-terrace.halfWidth} y={front} width={terrace.halfWidth * 2} height={terrace.depth} fill="#f2ede4" fillOpacity="0.1" />
+      <rect x={-avenueHalfWidth} y={front + terrace.depth} width={avenueHalfWidth * 2} height={depth - terrace.depth} fill="#f2ede4" fillOpacity="0.12" />
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.plaza} fill="#f2ede4" fillOpacity="0.1" />
+      <circle cx={fountain.center[0]} cy={fountain.center[1]} r={fountain.radius} fill="#7fd8ff" fillOpacity="0.25" stroke="#7fd8ff" strokeOpacity="0.6" strokeWidth="0.1" />
+      {mainHall.GARDEN_PIECES.trees.map(([x, z]) => (
+        <circle key={`${x}:${z}`} cx={x} cy={z} r="0.9" fill="#8fbf6a" fillOpacity="0.3" />
+      ))}
+      <text x={fountain.center[0]} y={fountain.center[1] + 0.3} className="map-svg__note" textAnchor="middle">{t("map.fountain")}</text>
+      <text x={0} y={front + depth - 2.6} className="map-svg__note" textAnchor="middle">{t("map.formalGarden")}</text>
+    </g>
+  );
+};
+
 const MainHallPlan = ({id}) => {
   const {t} = useTranslation("gallery");
+  const gardenOpen = useGalleryStore((state) => state.gardenOpen);
   const outline = toPath(mainHall.BOUNDARY);
   return (
     <g>
+      {gardenOpen && <GardenPlan id={id} />}
       <path d={outline} fill={`url(#${id}-wash)`} />
       <path d={outline} fill="none" stroke="var(--g-accent)" strokeWidth="0.16" strokeLinejoin="round" filter={`url(#${id}-ink)`} />
       <path d={outline} fill="none" stroke="#f2ede4" strokeOpacity="0.25" strokeWidth="0.06" transform="translate(0.18 0.12)" filter={`url(#${id}-ink)`} />
-      {/* window and door openings in the south wall */}
-      <line x1={mainHall.SOUTH_WALL.window.from} y1="10" x2={mainHall.SOUTH_WALL.window.to} y2="10" stroke="#9fd2ff" strokeWidth="0.32" strokeLinecap="round" strokeOpacity="0.8" />
-      <line x1={mainHall.SOUTH_WALL.door.from} y1="10" x2={mainHall.SOUTH_WALL.door.to} y2="10" stroke="#15131a" strokeWidth="0.4" />
-      <text x={(mainHall.SOUTH_WALL.door.from + mainHall.SOUTH_WALL.door.to) / 2} y="11.4" className="map-svg__note" textAnchor="middle">{t("map.entrance")}</text>
-      {mainHall.PARTITION_PATHS.map((path, i) => (
-        <polyline key={i} points={path.map((point) => point.join(",")).join(" ")} fill="none"
-          stroke="#f2ede4" strokeOpacity="0.75" strokeWidth="0.26" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}-ink)`} />
+      {/* the niches along both walls, and the door in the south wall */}
+      {mainHall.NICHES.map((niche) => (
+        <rect key={`${niche.bay}:${niche.side}`} x={niche.side > 0 ? 4 : -4 - mainHall.CORRIDOR.nicheDepth}
+          y={niche.z - mainHall.CORRIDOR.nicheWidth / 2} width={mainHall.CORRIDOR.nicheDepth} height={mainHall.CORRIDOR.nicheWidth}
+          fill={`url(#${id}-wash)`} stroke="var(--g-accent)" strokeOpacity="0.7" strokeWidth="0.1" filter={`url(#${id}-ink)`} />
       ))}
+      <line x1={mainHall.SOUTH_WALL.door.from} y1={mainHall.SOUTH_WALL.z} x2={mainHall.SOUTH_WALL.door.to} y2={mainHall.SOUTH_WALL.z} stroke="#15131a" strokeWidth="0.4" />
+      <text x={(mainHall.SOUTH_WALL.door.from + mainHall.SOUTH_WALL.door.to) / 2} y={mainHall.SOUTH_WALL.z + (gardenOpen ? -1 : 1.4)} className="map-svg__note" textAnchor="middle">{t("map.entrance")}</text>
+      {!gardenOpen && (
+        <g transform={`translate(${mainHall.CHEST.position[0]} ${mainHall.CHEST.position[1]})`}>
+          <circle r="0.9" fill="#ffd27f" fillOpacity="0.22" filter={`url(#${id}-glow)`} />
+          <rect x="-0.36" y="-0.23" width="0.72" height="0.46" rx="0.08" fill="#b4622e" stroke="#ffd27f" strokeWidth="0.08" />
+          <text y="1.35" className="map-svg__note" textAnchor="middle">{t("map.chest")}</text>
+        </g>
+      )}
       {mainHall.BENCHES.map((bench, i) => (
         <rect key={i} x={-1.1} y={-0.28} width="2.2" height="0.56" rx="0.2" fill="#f2ede4" fillOpacity="0.18"
           transform={`translate(${bench.position[0]} ${bench.position[1]}) rotate(${(-bench.rotationY * 180) / Math.PI})`} />
@@ -60,7 +93,7 @@ const MainHallPlan = ({id}) => {
       </g>
       <g transform={`translate(${mainHall.GRAFFITI.position[0]} ${mainHall.GRAFFITI.position[2]}) rotate(${(-mainHall.GRAFFITI.rotationY * 180) / Math.PI})`}>
         {["#ff5a5f", "#f2c94c", "#5aa9e6", "#7bc47f"].map((color, i) => (
-          <line key={color} x1={-2.2 + i * 1.15} y1="0.15" x2={-1.4 + i * 1.15} y2="0.15" stroke={color} strokeWidth="0.22" strokeLinecap="round" />
+          <line key={color} x1={-1.9 + i * 1.0} y1="0.15" x2={-1.2 + i * 1.0} y2="0.15" stroke={color} strokeWidth="0.22" strokeLinecap="round" />
         ))}
         <text y="1.3" className="map-svg__note" textAnchor="middle">{t("map.graffiti")}</text>
       </g>
@@ -140,7 +173,8 @@ export const MapSvg = ({roomId, interactive, showTitles}) => {
   const currentRoom = useGalleryStore((state) => state.room);
   const player = React.useRef();
   const trail = React.useRef();
-  const view = VIEW[roomId];
+  const gardenOpen = useGalleryStore((state) => state.gardenOpen);
+  const view = roomId === "main" && gardenOpen ? VIEW.mainWithGarden : VIEW[roomId];
   const room = useGalleryStore((state) => state.exhibition.rooms[roomId]);
   const here = currentRoom === roomId;
   const {t} = useTranslation("gallery");

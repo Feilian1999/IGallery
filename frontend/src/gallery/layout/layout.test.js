@@ -29,6 +29,34 @@ test("the main hall stairs can be walked up to the portal", () => {
   expect(distanceTo(side, mid)).toBeGreaterThan(STAIRS.width / 2);
 });
 
+// Walks from the spawn point out of the door to `target`, steering round the fountain.
+const walkOut = (colliders, target) => {
+  const player = createPlayer();
+  [player.position.x, player.position.z] = mainHall.SPAWN.position;
+  const waypoints = [[0, mainHall.SOUTH_WALL.z + 3], target];
+  waypoints.forEach((point) => {
+    for (let t = 0; t < 20 && distanceTo(player, point) > 0.3; t += STEP) {
+      stepPlayer(player, {...IDLE, forward: 1, heading: headingTo(player, point)}, STEP, colliders);
+    }
+  });
+  return player;
+};
+
+test("the garden is closed until the chest is opened, then walkable to its far end", () => {
+  const {GARDEN, COLLIDERS, OPEN_COLLIDERS, SOUTH_WALL, INTERACTABLES, CHEST} = mainHall;
+  const beyondFountain = [-3.2, GARDEN.fountain.center[1] + 8];
+  const locked = walkOut(COLLIDERS, beyondFountain);
+  expect(locked.position.z).toBeLessThan(SOUTH_WALL.z);
+  const open = walkOut(OPEN_COLLIDERS, [-3.2, GARDEN.fountain.center[1]]);
+  expect(open.position.z).toBeGreaterThan(GARDEN.front + GARDEN.terrace.depth);
+  // the boundary hedges hold
+  const out = walkOut(OPEN_COLLIDERS, [0, GARDEN.front + GARDEN.depth + 10]);
+  expect(out.position.z).toBeLessThan(GARDEN.front + GARDEN.depth);
+  // the chest can be reached
+  const chest = INTERACTABLES.find((item) => item.id === "chest");
+  expect(chest.position).toEqual(CHEST.position);
+});
+
 // Runs the course the plain way: walk to the middle of each platform, run at the
 // next one and jump at the edge.
 const runCourse = (sprint) => {

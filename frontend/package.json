@@ -40,6 +40,7 @@
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "optimize:artworks": "node scripts/optimize-artworks.mjs",
+    "build:models": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b --factory-startup --python blender/build_models.py -- public/models",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "db:import-samples": "tsx --env-file-if-exists=.env.local scripts/import-samples.ts",
     "typecheck": "tsc -p api"

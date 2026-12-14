@@ -3,8 +3,9 @@ import * as React from "react";
 import * as THREE from "three";
 import {useFrame} from "@react-three/fiber";
 import {runtime, markActive} from "../runtime";
-import {COLLIDERS, BALL_START} from "../layout/mainHall";
+import {COLLIDERS, OPEN_COLLIDERS, BALL_START} from "../layout/mainHall";
 import {resolveCircle} from "../collision";
+import {getGalleryState} from "../store";
 import audio from "../audio/AudioEngine";
 
 const RADIUS = 0.32;
@@ -61,7 +62,7 @@ const Ball = () => {
 
     position.addScaledVector(velocity, dt);
     velocity.multiplyScalar(Math.exp(-FRICTION * dt));
-    const contact = resolveCircle(position, RADIUS, COLLIDERS);
+    const contact = resolveCircle(position, RADIUS, getGalleryState().gardenOpen ? OPEN_COLLIDERS : COLLIDERS);
     if (contact) {
       const into = velocity.x * contact[0] + velocity.z * contact[1];
       if (into < 0) {

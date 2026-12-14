@@ -1,6 +1,6 @@
 /* eslint-disable require-jsdoc */
 // The gallery's sound: a recorded soundtrack for each room, and everything else
-// (footsteps, rain, chimes, and music to fall back on) synthesized with the
+// (footsteps, chimes, and music to fall back on) synthesized with the
 // Web Audio API. The context can only start after a user gesture, which is why the
 // gallery opens with an "enter" button.
 
@@ -29,7 +29,6 @@ class AudioEngine {
     this.context = null;
     this.musicOn = true;
     this.volume = 0.6;
-    this.rainOn = false;
     // true while the gallery is open; nothing plays anywhere else on the site
     this.active = false;
     this.chordTimer = null;
@@ -50,7 +49,6 @@ class AudioEngine {
       this.scheduleChords();
       this.scheduleMelody();
       this.setMusicOn(this.musicOn, 3);
-      this.setRain(this.rainOn);
       this.applyRoom(0.5);
       return;
     }
@@ -89,7 +87,6 @@ class AudioEngine {
     this.sfx.connect(this.master);
 
     this.noise = this.noiseBuffer(2);
-    this.startRain();
     this.scheduleChords();
     this.scheduleMelody();
     this.setMusicOn(this.musicOn, 4);
@@ -114,7 +111,7 @@ class AudioEngine {
     clearTimeout(this.chordTimer);
     clearTimeout(this.melodyTimer);
     const now = this.context.currentTime;
-    [this.music.gain, this.musicWet.gain, this.rainGain.gain].forEach((gain) => {
+    [this.music.gain, this.musicWet.gain].forEach((gain) => {
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(0, now, 0.1);
     });
@@ -304,27 +301,6 @@ class AudioEngine {
     source.stop(now + duration + 0.05);
   }
 
-  startRain() {
-    const context = this.context;
-    const source = context.createBufferSource();
-    source.buffer = this.noise;
-    source.loop = true;
-    const filter = context.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = 2400;
-    filter.Q.value = 0.4;
-    this.rainGain = context.createGain();
-    this.rainGain.gain.value = 0;
-    source.connect(filter).connect(this.rainGain).connect(this.master);
-    source.start();
-  }
-
-  setRain(on) {
-    this.rainOn = on;
-    if (!this.context || !this.active) return;
-    this.rainGain.gain.setTargetAtTime(on ? 0.12 : 0, this.context.currentTime, 1.2);
-  }
-
   setMusicOn(on, fadeSeconds = 1.5) {
     const changed = on !== this.musicOn;
     this.musicOn = on;
@@ -353,6 +329,12 @@ class AudioEngine {
 
   chime() {
     if (this.context) this.bell(84, 0.06);
+  }
+
+  // a rising arpeggio, for finding something
+  unlock() {
+    if (!this.context) return;
+    [72, 76, 79, 84].forEach((note, i) => setTimeout(() => this.bell(note, 0.07), i * 140));
   }
 
   whoosh() {

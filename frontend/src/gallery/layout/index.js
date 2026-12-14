@@ -34,6 +34,8 @@ export const buildRooms = (artworks, placements) => {
     main: {
       ...ROOM_INFO.main,
       colliders: mainHall.COLLIDERS,
+      // with the garden open (see the chest), the door leads out into it
+      openColliders: mainHall.OPEN_COLLIDERS,
       interactables: mainHall.INTERACTABLES,
       artworks: mainArtworks,
       layout: mainHall,

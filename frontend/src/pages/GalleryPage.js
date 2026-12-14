@@ -162,7 +162,6 @@ const GalleryPage = () => {
       audio.setRoom(state.room);
       audio.setMusicOn(state.musicOn);
       audio.setVolume(state.volume);
-      audio.setRain(state.weather === "rain" && state.room === "main");
     };
     sync(getGalleryState());
     return useGalleryStore.subscribe(sync);

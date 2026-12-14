@@ -6,6 +6,8 @@ import {useGalleryStore, getGalleryState} from "../store";
 import {runtime} from "../runtime";
 
 const FOCUS_RANGE = {explore: 1.6, photo: 1.2};
+// Screen-space occlusion, unless a room's layout asks for less (one whose models have it baked in).
+const SCREEN_AO = {radius: 1.2, intensity: 3.5};
 
 // Post-processing: ambient occlusion (soft contact shadows in corners and under
 // furniture) on high quality, bloom for the light strips and glows, vignette, and
@@ -15,6 +17,7 @@ const Effects = () => {
   const focusedId = useGalleryStore((state) => state.focusedId);
   const mode = useGalleryStore((state) => state.mode);
   const photoDepth = useGalleryStore((state) => state.photo.depthOfField);
+  const ao = useGalleryStore((state) => state.exhibition.rooms[state.room].layout.SCREEN_AO) || SCREEN_AO;
   const depth = React.useRef();
   const subject = React.useMemo(() => new THREE.Vector3(), []);
 
@@ -41,7 +44,7 @@ const Effects = () => {
     // No MSAA: blitting a multisampled depth buffer for depth of field fails on some
     // GPUs (GL_INVALID_OPERATION every frame). SMAA handles anti-aliasing instead.
     <EffectComposer multisampling={0}>
-      {quality === "high" && <N8AO aoRadius={1.2} distanceFalloff={1} intensity={3.5} quality="medium" halfRes />}
+      {quality === "high" && <N8AO aoRadius={ao.radius} distanceFalloff={1} intensity={ao.intensity} quality="medium" halfRes />}
       <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
       {depthOfField && <DepthOfField ref={depth} worldFocusDistance={4} worldFocusRange={1.6} bokehScale={mode === "photo" ? 5 : 3} height={540} />}
       <Vignette offset={0.28} darkness={0.55} />

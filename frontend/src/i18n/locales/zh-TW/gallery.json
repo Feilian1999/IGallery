@@ -19,11 +19,6 @@
     "autumn": "秋",
     "winter": "冬"
   },
-  "weathers": {
-    "clear": "晴",
-    "rain": "雨",
-    "snow": "雪"
-  },
   "outfits": {
     "body": {
       "orange": "經典橘",
@@ -59,8 +54,7 @@
   },
   "theme": {
     "title": "畫廊主題",
-    "season": "窗外的季節",
-    "weather": "天氣"
+    "season": "窗外的季節"
   },
   "settings": {
     "title": "設定",
@@ -92,7 +86,7 @@
       "map": "導覽地圖",
       "photo": "攝影模式",
       "outfit": "角色服裝",
-      "theme": "主題與天氣",
+      "theme": "主題與季節",
       "close": "關閉面板、離開模式",
       "crouch": "按住蹲下，放慢腳步"
     }
@@ -104,7 +98,7 @@
     "toFirstPerson": "切到第一人稱 V",
     "photo": "攝影模式 P",
     "outfit": "角色服裝 C",
-    "theme": "主題與天氣 T",
+    "theme": "主題與季節 T",
     "musicOff": "關閉音樂",
     "musicOn": "開啟音樂",
     "settings": "設定",
@@ -121,7 +115,9 @@
     "toFestival": "前往夏日祭典",
     "startGraffiti": "開始塗鴉",
     "backToMain": "回到主展廳",
-    "toParkour": "上樓挑戰跑酷"
+    "toParkour": "上樓挑戰跑酷",
+    "openChest": "打開寶箱",
+    "gardenLocked": "庭院的門鎖著，館內某處藏著鑰匙"
   },
   "portal": {
     "toAnnex": "→ 懸浮展廳",
@@ -209,6 +205,12 @@
     "visitedGo": "已參觀 · 點擊前往",
     "go": "點擊前往",
     "close": "關閉地圖",
-    "stairs": "樓梯"
+    "stairs": "樓梯",
+    "chest": "寶箱",
+    "formalGarden": "庭院",
+    "fountain": "噴泉"
+  },
+  "notice": {
+    "gardenOpen": "找到庭院的鑰匙！門已打開，可以出去逛逛了"
   }
 }

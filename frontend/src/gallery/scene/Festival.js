@@ -5,16 +5,20 @@ import {useFrame} from "@react-three/fiber";
 import {useTranslation} from "react-i18next";
 import {
   WALL_RADIUS, WALL_HEIGHT, GARDEN_RADIUS, POST_RADIUS, BENCH_RADIUS, ROOF, GATE_HALF_ANGLE, BAMBOO, TREE,
-  SLOT_ANGLES, POST_ANGLES, BENCH_ANGLES, BENCH, TORII, PORTAL, WALKWAY_MID, ringPoint,
+  SLOT_ANGLES, POST_ANGLES, BENCH_ANGLES, TORII, PORTAL, WALKWAY_MID, ringPoint,
 } from "../layout/festival";
 import {useGalleryStore, getGalleryState} from "../store";
 import audio from "../audio/AudioEngine";
 import Painting from "./Painting";
 import Portal from "./Portal";
+import {FESTIVAL_PROPS, useProps, preloadProps} from "../models";
+
+preloadProps(FESTIVAL_PROPS);
 
 const DARK_WOOD = "#3b2a1f";
 const POST_RED = "#7a2a20";
-const SHRINE_RED = "#b8322a";
+const UP = new THREE.Vector3(0, 1, 0);
+const ONE = new THREE.Vector3(1, 1, 1);
 
 // A small deterministic random, so the garden looks the same on every visit.
 const seeded = (seed) => () => {
@@ -93,17 +97,57 @@ const slatTexture = () => canvasTexture(512, 16, (context, width, height) => {
   for (let x = 0; x < width; x += 16) context.fillRect(x, 0, 11, height);
 }, [6, 1]);
 
-// A paper umbrella canopy: colored panels with thin ribs.
-const umbrellaTexture = (colors) => canvasTexture(512, 64, (context, width, height) => {
-  const panels = 16;
-  for (let i = 0; i < panels; i++) {
-    context.fillStyle = colors[i % colors.length];
-    context.fillRect((i * width) / panels, 0, width / panels, height);
+// A paper umbrella (和傘) seen in its canopy's own coordinates: u runs round the
+// umbrella (across), v out from the top cap (canvas bottom) to the rim (top).
+// Colored paper with a janome ring (蛇の目), a contrasting cap, and the ribs.
+const WAGASA_RIBS = 32;
+const wagasaTexture = (colors) => canvasTexture(1024, 256, (context, width, height) => {
+  const [main, ring = main, cap = ring] = colors;
+  const at = (v) => height * (1 - v);
+  context.fillStyle = main;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = ring;
+  context.fillRect(0, at(0.68), width, at(0.48) - at(0.68));
+  context.fillStyle = cap;
+  context.fillRect(0, at(0.16), width, height - at(0.16));
+  // paper fibre and a darker rim
+  const random = seeded(colors.join("").length * 13);
+  for (let i = 0; i < 2500; i++) {
+    context.fillStyle = `rgba(${random() > 0.5 ? "255,255,255" : "60,30,20"}, ${0.04 + random() * 0.05})`;
+    context.fillRect(random() * width, random() * height, 1 + random() * 3, 1);
   }
-  context.fillStyle = "rgba(60, 30, 20, 0.6)";
-  for (let i = 0; i < panels; i++) context.fillRect((i * width) / panels, 0, 2, height);
-  context.fillStyle = "rgba(255, 255, 255, 0.35)";
-  context.fillRect(0, height * 0.72, width, 3);
+  const rim = context.createLinearGradient(0, 0, 0, at(0.9));
+  rim.addColorStop(0, "rgba(40, 15, 10, 0.35)");
+  rim.addColorStop(1, "rgba(40, 15, 10, 0)");
+  context.fillStyle = rim;
+  context.fillRect(0, 0, width, at(0.9));
+  // the ribs show through the paper
+  context.fillStyle = "rgba(60, 30, 20, 0.32)";
+  for (let i = 0; i < WAGASA_RIBS; i++) context.fillRect(((i + 0.5) / WAGASA_RIBS) * width - 1, 0, 2, height);
+});
+
+// A paper lantern (提灯) unrolled: u round the lantern, v from bottom to top.
+// Red bands at both ends, 祭 brushed on two sides, and the shadows of its ribs.
+const CHOCHIN_RIBS = 20;
+const chochinTexture = () => canvasTexture(1024, 512, (context, width, height) => {
+  const paper = context.createLinearGradient(0, 0, 0, height);
+  paper.addColorStop(0, "#f7e2bd");
+  paper.addColorStop(0.5, "#fff4dc");
+  paper.addColorStop(1, "#f7e2bd");
+  context.fillStyle = paper;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = "rgba(120, 70, 30, 0.22)";
+  for (let i = 1; i < CHOCHIN_RIBS; i++) context.fillRect(0, (i / CHOCHIN_RIBS) * height - 1, width, 2);
+  context.fillStyle = "#c22a2a";
+  context.fillRect(0, 0, width, height * 0.1);
+  context.fillRect(0, height * 0.9, width, height * 0.1);
+  context.fillStyle = "#1c120c";
+  context.fillRect(0, height * 0.1, width, 4);
+  context.fillRect(0, height * 0.9 - 4, width, 4);
+  context.font = `bold ${Math.round(height * 0.5)}px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  [0.25, 0.75].forEach((u) => context.fillText("祭", u * width, height * 0.52));
 });
 
 const Box = ({position, size, color, rotation, roughness = 0.85}) => (
@@ -287,31 +331,6 @@ const Walkway = () => {
         <torusGeometry args={[POST_RADIUS, 0.08, 8, 128]} />
         <meshStandardMaterial color={POST_RED} roughness={0.7} />
       </mesh>
-      {POST_ANGLES.map((angle) => {
-        const [x, z] = ringPoint(angle, POST_RADIUS);
-        return (
-          <mesh key={angle} position={[x, ROOF.innerHeight / 2, z]} castShadow>
-            <cylinderGeometry args={[0.14, 0.16, ROOF.innerHeight, 10]} />
-            <meshStandardMaterial color={POST_RED} roughness={0.7} />
-          </mesh>
-        );
-      })}
-      {/* paper lanterns under the roof */}
-      {POST_ANGLES.filter((_, i) => i % 2).map((angle) => {
-        const [x, z] = ringPoint(angle + 0.17, WALKWAY_MID);
-        return (
-          <group key={angle} position={[x, 4.05, z]}>
-            <mesh scale={[1, 1.25, 1]}>
-              <sphereGeometry args={[0.22, 16, 12]} />
-              <meshBasicMaterial color="#ffb347" toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 0.5, 0]}>
-              <cylinderGeometry args={[0.01, 0.01, 0.7, 4]} />
-              <meshBasicMaterial color="#1a1412" />
-            </mesh>
-          </group>
-        );
-      })}
     </group>
   );
 };
@@ -381,36 +400,62 @@ const WallDressing = () => {
   );
 };
 
-const Benches = () => BENCH_ANGLES.map((angle) => (
+// Posts in vermilion on stone footings, with a boat-shaped bracket under the roof beam.
+const WalkwayPosts = ({nodes}) => {
+  const mesh = React.useRef();
+  React.useLayoutEffect(() => {
+    const matrix = new THREE.Matrix4();
+    const turn = new THREE.Quaternion();
+    POST_ANGLES.forEach((angle, i) => {
+      const [x, z] = ringPoint(angle, POST_RADIUS);
+      turn.setFromAxisAngle(UP, -angle);
+      mesh.current.setMatrixAt(i, matrix.compose(new THREE.Vector3(x, 0, z), turn, ONE));
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  return <instancedMesh ref={mesh} args={[nodes.WalkwayPost.geometry, nodes.WalkwayPost.material, POST_ANGLES.length]} castShadow />;
+};
+
+// Paper lanterns (提灯) hanging between the posts, lit from inside.
+const Chochin = ({nodes}) => {
+  const paper = React.useMemo(chochinTexture, []);
+  return POST_ANGLES.filter((_, i) => i % 2).map((angle) => {
+    const [x, z] = ringPoint(angle + 0.17, WALKWAY_MID);
+    return (
+      <group key={angle} position={[x, 4.05, z]} rotation={[0, -angle, 0]}>
+        <mesh geometry={nodes.ChochinPaper.geometry}>
+          <meshBasicMaterial map={paper} color="#ffc98a" toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={nodes.ChochinFrame.geometry} material={nodes.ChochinFrame.material} />
+        <mesh position={[0, 0.62, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.5, 4]} />
+          <meshBasicMaterial color="#1a1412" />
+        </mesh>
+      </group>
+    );
+  });
+};
+
+// Benches (縁台) under red felt, between the posts along the garden edge.
+const Benches = ({nodes}) => BENCH_ANGLES.map((angle) => (
   <OnRing key={angle} angle={angle} radius={BENCH_RADIUS}>
-    <Box position={[0, BENCH.height, 0]} size={[BENCH.length, 0.08, BENCH.depth]} color="#8a5a34" roughness={0.6} />
-    {[-1, 1].map((side) => (
-      <Box key={side} position={[side * (BENCH.length / 2 - 0.25), BENCH.height / 2, 0]} size={[0.12, BENCH.height, BENCH.depth - 0.1]} color="#4a4440" />
-    ))}
+    <mesh geometry={nodes.Engidai.geometry} material={nodes.Engidai.material} castShadow receiveShadow />
   </OnRing>
 ));
 
-const Torii = () => {
+// A myōjin torii (明神鳥居): leaning pillars on black sleeves, a through tie beam,
+// and swept-up top beams under a verdigris copper cap. Turned so its plaque
+// faces into the garden.
+const Torii = ({nodes}) => {
   const [x, z] = TORII.center;
-  const half = TORII.width / 2;
-  return (
-    <group position={[x, 0, z]}>
-      {[-half, half].map((offset) => (
-        <mesh key={offset} position={[offset, TORII.height / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.22, 0.26, TORII.height, 16]} />
-          <meshStandardMaterial color={SHRINE_RED} roughness={0.6} />
-        </mesh>
-      ))}
-      <Box position={[0, TORII.height - 0.9, 0]} size={[TORII.width + 0.8, 0.24, 0.22]} color={SHRINE_RED} roughness={0.6} />
-      <Box position={[0, TORII.height + 0.05, 0]} size={[TORII.width + 1.8, 0.32, 0.44]} color={SHRINE_RED} roughness={0.6} />
-      <Box position={[0, TORII.height + 0.28, 0]} size={[TORII.width + 2.2, 0.16, 0.56]} color="#1a1412" />
-    </group>
-  );
+  return <mesh geometry={nodes.Torii.geometry} material={nodes.Torii.material} position={[x, 0, z]} rotation={[0, Math.PI, 0]} castShadow />;
 };
 
 // --- the garden --------------------------------------------------------------------------
 
-const Garden = () => {
+const ROCK_MODELS = ["RockBoulder", "RockStanding", "RockFlat"];
+
+const Garden = ({nodes}) => {
   const gravel = React.useMemo(gravelTexture, []);
   const {moss, rocks} = React.useMemo(() => {
     const random = seeded(23);
@@ -422,7 +467,8 @@ const Garden = () => {
     const rocks = Array.from({length: 9}, (_, i) => {
       const angle = (i / 9) * Math.PI * 2 + 0.3;
       const radius = 4 + random() * 2.6;
-      return {position: ringPoint(angle, radius), scale: [0.5 + random() * 0.8, 0.4 + random() * 0.9, 0.5 + random() * 0.7], rotation: random() * Math.PI};
+      const size = 0.7 + random() * 0.7;
+      return {position: ringPoint(angle, radius), scale: [size, size * (0.8 + random() * 0.5), size], rotation: random() * Math.PI * 2};
     });
     return {moss, rocks};
   }, []);
@@ -442,45 +488,36 @@ const Garden = () => {
         <meshStandardMaterial color="#8d867d" roughness={0.9} />
       </mesh>
       {moss.map((item, i) => (
-        <mesh key={i} position={[item.position[0], 0.05, item.position[1]]} rotation={[0, item.rotation, 0]} scale={[item.scale[0], 0.12, item.scale[2]]} receiveShadow>
-          <sphereGeometry args={[1, 20, 10]} />
-          <meshStandardMaterial color="#5f7233" roughness={1} />
-        </mesh>
+        <mesh key={i} geometry={nodes.MossMound.geometry} material={nodes.MossMound.material}
+          position={[item.position[0], 0.01, item.position[1]]} rotation={[0, item.rotation, 0]} scale={item.scale} receiveShadow />
       ))}
-      {rocks.map((item, i) => (
-        <mesh key={i} position={[item.position[0], item.scale[1] * 0.4, item.position[1]]} rotation={[0.2, item.rotation, 0.1]} scale={item.scale} castShadow>
-          <dodecahedronGeometry args={[0.8, 0]} />
-          <meshStandardMaterial color="#4a4743" roughness={0.95} flatShading />
-        </mesh>
-      ))}
-      <StoneLantern position={[3.4, 0, 3.6]} />
-      <StoneLantern position={[-4.2, 0, -2.6]} />
+      {rocks.map((item, i) => {
+        const model = nodes[ROCK_MODELS[i % ROCK_MODELS.length]];
+        return (
+          <mesh key={i} geometry={model.geometry} material={model.material}
+            position={[item.position[0], 0, item.position[1]]} rotation={[0, item.rotation, 0]} scale={item.scale} castShadow />
+        );
+      })}
+      <StoneLantern nodes={nodes} position={[3.4, 0, 3.6]} />
+      <StoneLantern nodes={nodes} position={[-4.2, 0, -2.6]} rotation={0.6} />
     </group>
   );
 };
 
-// 石燈籠
-const StoneLantern = ({position}) => (
-  <group position={position}>
-    <Box position={[0, 0.1, 0]} size={[0.7, 0.2, 0.7]} color="#8a857c" />
-    <mesh position={[0, 0.6, 0]}>
-      <cylinderGeometry args={[0.12, 0.16, 0.8, 8]} />
-      <meshStandardMaterial color="#8a857c" roughness={0.95} />
-    </mesh>
-    <Box position={[0, 1.05, 0]} size={[0.6, 0.12, 0.6]} color="#8a857c" />
-    <Box position={[0, 1.3, 0]} size={[0.42, 0.38, 0.42]} color="#8a857c" />
-    <mesh position={[0, 1.3, 0]}>
-      <boxGeometry args={[0.44, 0.2, 0.2]} />
-      <meshBasicMaterial color="#ffcf7a" toneMapped={false} />
-    </mesh>
-    <mesh position={[0, 1.65, 0]} rotation={[0, Math.PI / 4, 0]}>
-      <coneGeometry args={[0.6, 0.35, 4]} />
-      <meshStandardMaterial color="#7d786f" roughness={0.95} />
+// 春日燈籠: a hexagonal granite lantern, moss on its upward faces, lit through two windows.
+const StoneLantern = ({nodes, position, rotation = 0}) => (
+  <group position={position} rotation={[0, rotation, 0]}>
+    <mesh geometry={nodes.Lantern.geometry} material={nodes.Lantern.material} castShadow />
+    <mesh geometry={nodes.LanternGlow.geometry}>
+      <meshBasicMaterial color="#ffcf7a" toneMapped={false} side={THREE.DoubleSide} />
     </mesh>
   </group>
 );
 
-const Bamboo = () => {
+// the bamboo model's height (blender/festival.py BAMBOO_HEIGHT) and base radius
+const BAMBOO_MODEL = {height: 10, radius: 0.08};
+
+const Bamboo = ({nodes}) => {
   const mesh = React.useRef();
   const stalks = React.useMemo(() => {
     const random = seeded(31);
@@ -490,82 +527,94 @@ const Bamboo = () => {
       const radius = BAMBOO.inner + random() * (BAMBOO.outer - BAMBOO.inner);
       // keep a clear view from the gate to the tree
       if (Math.abs(Math.atan2(Math.sin(angle - Math.PI), Math.cos(angle - Math.PI))) < 0.22) continue;
-      list.push({position: ringPoint(angle, radius), height: 7 + random() * 5, radius: 0.06 + random() * 0.05, tint: random()});
+      list.push({position: ringPoint(angle, radius), height: 7 + random() * 5, radius: 0.06 + random() * 0.05, tint: random(), turn: random() * Math.PI * 2});
     }
     return list;
   }, []);
   React.useLayoutEffect(() => {
     const matrix = new THREE.Matrix4();
+    const turn = new THREE.Quaternion();
     const color = new THREE.Color();
     stalks.forEach((stalk, i) => {
-      matrix.compose(new THREE.Vector3(stalk.position[0], stalk.height / 2, stalk.position[1]), new THREE.Quaternion(),
-          new THREE.Vector3(stalk.radius / 0.08, stalk.height, stalk.radius / 0.08));
+      const thickness = stalk.radius / BAMBOO_MODEL.radius;
+      turn.setFromAxisAngle(UP, stalk.turn);
+      matrix.compose(new THREE.Vector3(stalk.position[0], 0, stalk.position[1]), turn,
+          new THREE.Vector3(thickness, stalk.height / BAMBOO_MODEL.height, thickness));
       mesh.current.setMatrixAt(i, matrix);
-      mesh.current.setColorAt(i, color.setHSL(0.2 + stalk.tint * 0.08, 0.42, 0.3 + stalk.tint * 0.12));
+      // older culms are paler and yellower
+      mesh.current.setColorAt(i, color.setHSL(0.2 + stalk.tint * 0.06, 0.12, 0.82 + stalk.tint * 0.18));
     });
     mesh.current.instanceMatrix.needsUpdate = true;
     mesh.current.instanceColor.needsUpdate = true;
   }, [stalks]);
+  return <instancedMesh ref={mesh} args={[nodes.Bamboo.geometry, nodes.Bamboo.material, stalks.length]} castShadow />;
+};
+
+// A cherry in full bloom (櫻): a short trunk splitting into arching limbs under
+// clouds of blossom, wrapped in cards of five-petalled flowers (blender/festival.py),
+// with petals drifting down from it.
+const TREE_SCALE = 1.3;
+const PETALS = 140;
+// where petals fall: around and under the crown, in the model's meters times TREE_SCALE
+const PETAL_SPREAD = 4.6;
+const PETAL_TOP = 6.2;
+
+const CherryTree = ({nodes}) => {
+  const blossoms = React.useMemo(() => {
+    const material = nodes.CherryBlossoms.material.clone();
+    material.transparent = false;
+    material.alphaTest = 0.5;
+    material.side = THREE.DoubleSide;
+    material.emissive = new THREE.Color("#ffb7cf");
+    material.emissiveMap = material.map;
+    material.emissiveIntensity = 0.12;
+    return material;
+  }, [nodes]);
+  React.useEffect(() => () => blossoms.dispose(), [blossoms]);
   return (
-    <instancedMesh ref={mesh} args={[null, null, stalks.length]} castShadow>
-      <cylinderGeometry args={[0.08, 0.08, 1, 8]} />
-      <meshStandardMaterial roughness={0.6} />
-    </instancedMesh>
+    <group position={[TREE.center[0], 0, TREE.center[1]]} scale={TREE_SCALE}>
+      <mesh geometry={nodes.CherryTree.geometry} material={nodes.CherryTree.material} castShadow />
+      <mesh geometry={nodes.CherryBlossoms.geometry} material={blossoms} />
+    </group>
   );
 };
 
-// A crape myrtle (百日紅), which flowers pink through the summer.
-const FloweringTree = () => {
-  const blossoms = React.useRef();
-  const {branches, clusters} = React.useMemo(() => {
-    const random = seeded(47);
-    const [cx, cz] = TREE.center;
-    const trunk = [[cx, 0, cz], [cx + 0.2, 1.1, cz - 0.1], [cx - 0.1, 2.1, cz + 0.15], [cx + 0.1, 2.8, cz]];
-    const branches = [{points: trunk, radius: 0.32}];
-    const tips = [];
-    for (let i = 0; i < 7; i++) {
-      const angle = (i / 7) * Math.PI * 2 + random() * 0.4;
-      const reach = 2 + random() * 1.3;
-      const lift = 1 + random() * 1.3;
-      const tip = [cx + Math.sin(angle) * reach, 2.8 + lift, cz - Math.cos(angle) * reach];
-      const mid = [cx + Math.sin(angle) * reach * 0.45, 2.8 + lift * 0.4 + 0.35, cz - Math.cos(angle) * reach * 0.45];
-      branches.push({points: [[cx + 0.1, 2.5, cz], mid, tip], radius: 0.12 + random() * 0.05});
-      tips.push(tip);
-    }
-    const clusters = [];
-    tips.forEach((tip) => {
-      for (let i = 0; i < 34; i++) {
-        const offset = new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(random()) * 1.5);
-        clusters.push({position: [tip[0] + offset.x, tip[1] + offset.y * 0.65 + 0.2, tip[2] + offset.z], scale: 0.28 + random() * 0.32, tint: random()});
-      }
-    });
-    return {branches, clusters};
+const FallingPetals = () => {
+  const mesh = React.useRef();
+  const dummy = React.useMemo(() => new THREE.Object3D(), []);
+  const petals = React.useMemo(() => {
+    const random = seeded(83);
+    return Array.from({length: PETALS}, () => ({
+      angle: random() * Math.PI * 2,
+      radius: Math.sqrt(random()) * PETAL_SPREAD,
+      height: random() * PETAL_TOP,
+      fall: 0.35 + random() * 0.35,
+      phase: random() * Math.PI * 2,
+    }));
   }, []);
-  const geometries = React.useMemo(() => branches.map(({points, radius}) =>
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point))), 24, radius, 8, false)), [branches]);
-  React.useLayoutEffect(() => {
-    const matrix = new THREE.Matrix4();
-    const color = new THREE.Color();
-    clusters.forEach((cluster, i) => {
-      matrix.compose(new THREE.Vector3(...cluster.position), new THREE.Quaternion(), new THREE.Vector3(cluster.scale, cluster.scale * 0.8, cluster.scale));
-      blossoms.current.setMatrixAt(i, matrix);
-      blossoms.current.setColorAt(i, color.setHSL(0.93 + cluster.tint * 0.05, 0.62, 0.62 + cluster.tint * 0.14));
+  useFrame(({clock}, delta) => {
+    const dt = Math.min(delta, 0.1);
+    const time = clock.elapsedTime;
+    petals.forEach((petal, i) => {
+      petal.height -= petal.fall * dt;
+      if (petal.height < 0) petal.height = PETAL_TOP;
+      const sway = Math.sin(time * 0.9 + petal.phase) * 0.5;
+      dummy.position.set(
+          TREE.center[0] + Math.cos(petal.angle + time * 0.03) * petal.radius + sway,
+          petal.height,
+          TREE.center[1] + Math.sin(petal.angle + time * 0.03) * petal.radius + Math.cos(time * 0.7 + petal.phase) * 0.3,
+      );
+      dummy.rotation.set(time * 1.7 + petal.phase, petal.phase + time * 0.8, time * 1.1);
+      dummy.updateMatrix();
+      mesh.current.setMatrixAt(i, dummy.matrix);
     });
-    blossoms.current.instanceMatrix.needsUpdate = true;
-    blossoms.current.instanceColor.needsUpdate = true;
-  }, [clusters]);
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
   return (
-    <group>
-      {geometries.map((geometry, i) => (
-        <mesh key={i} geometry={geometry} castShadow>
-          <meshStandardMaterial color="#6b4a3a" roughness={0.85} />
-        </mesh>
-      ))}
-      <instancedMesh ref={blossoms} args={[null, null, clusters.length]} castShadow>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial roughness={0.8} flatShading />
-      </instancedMesh>
-    </group>
+    <instancedMesh ref={mesh} args={[null, null, PETALS]} frustumCulled={false}>
+      <circleGeometry args={[0.045, 5]} />
+      <meshBasicMaterial color="#ffc8da" side={THREE.DoubleSide} transparent opacity={0.9} depthWrite={false} />
+    </instancedMesh>
   );
 };
 
@@ -574,17 +623,19 @@ const UMBRELLA_COLORS = [
   ["#c8323c", "#c8323c", "#f3e6d2"], ["#f3e6d2", "#e9b872"], ["#e06c4f", "#f3e6d2"],
 ];
 
-// Paper umbrellas (和傘) floating over the garden, turning slowly.
-const Umbrellas = () => {
+// Paper umbrellas (和傘) floating over the garden, turning slowly: pleated paper
+// over bamboo ribs, the stretchers and thread ring visible from below.
+const Umbrellas = ({nodes}) => {
   const group = React.useRef();
   const umbrellas = React.useMemo(() => {
     const random = seeded(59);
     return Array.from({length: 10}, (_, i) => {
       const angle = (i / 10) * Math.PI * 2 + random() * 0.3;
-      const radius = 2.5 + random() * 4.5;
+      // outside the cherry's crown
+      const radius = 5.2 + random() * 3.8;
       return {
         position: [...ringPoint(angle, radius)], height: 5.4 + random() * 2.4, size: 1.2 + random() * 0.7,
-        tilt: [(random() - 0.5) * 0.5, 0, (random() - 0.5) * 0.5], texture: umbrellaTexture(UMBRELLA_COLORS[i % UMBRELLA_COLORS.length]), phase: random() * 6,
+        tilt: [(random() - 0.5) * 0.5, 0, (random() - 0.5) * 0.5], texture: wagasaTexture(UMBRELLA_COLORS[i % UMBRELLA_COLORS.length]), phase: random() * 6,
       };
     });
   }, []);
@@ -600,18 +651,33 @@ const Umbrellas = () => {
     <group ref={group}>
       {umbrellas.map((umbrella, i) => (
         <group key={i} position={[umbrella.position[0], umbrella.height, umbrella.position[1]]}>
-          <group rotation={umbrella.tilt}>
-            <mesh>
-              <coneGeometry args={[umbrella.size, umbrella.size * 0.32, 32, 1, true]} />
-              <meshStandardMaterial map={umbrella.texture} roughness={0.8} side={THREE.DoubleSide} transparent opacity={0.94} />
+          <group rotation={umbrella.tilt} scale={umbrella.size}>
+            <mesh geometry={nodes.WagasaCanopy.geometry}>
+              <meshStandardMaterial map={umbrella.texture} emissive="#ffffff" emissiveMap={umbrella.texture} emissiveIntensity={0.18}
+                roughness={0.85} side={THREE.DoubleSide} />
             </mesh>
-            <mesh position={[0, -0.55, 0]}>
-              <cylinderGeometry args={[0.02, 0.02, 1.2, 6]} />
-              <meshStandardMaterial color="#5a3a22" />
-            </mesh>
+            <mesh geometry={nodes.WagasaFrame.geometry} material={nodes.WagasaFrame.material} />
           </group>
         </group>
       ))}
+    </group>
+  );
+};
+
+// The props come from one file, loaded after the room's shell is already on screen.
+const FestivalProps = () => {
+  const nodes = useProps(FESTIVAL_PROPS);
+  return (
+    <group>
+      <WalkwayPosts nodes={nodes} />
+      <Chochin nodes={nodes} />
+      <Benches nodes={nodes} />
+      <Torii nodes={nodes} />
+      <Garden nodes={nodes} />
+      <Bamboo nodes={nodes} />
+      <Umbrellas nodes={nodes} />
+      <CherryTree nodes={nodes} />
+      <FallingPetals />
     </group>
   );
 };
@@ -648,12 +714,9 @@ const Festival = () => {
       </mesh>
       <Walkway />
       <WallDressing />
-      <Benches />
-      <Torii />
-      <Garden />
-      <Bamboo />
-      <FloweringTree />
-      <Umbrellas />
+      <React.Suspense fallback={null}>
+        <FestivalProps />
+      </React.Suspense>
       <FestivalLights />
       <Portal placement={PORTAL} colors={["#7a2a3b", "#ffb36b"]} label={t("portal.backToMain")} />
       <React.Suspense fallback={null}>

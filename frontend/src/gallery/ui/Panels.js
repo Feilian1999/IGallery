@@ -1,7 +1,7 @@
 import * as React from "react";
 import {useTranslation} from "react-i18next";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
-import THEMES, {SEASONS, WEATHERS} from "../themes";
+import THEMES, {SEASONS} from "../themes";
 import {BODY_COLORS, TRIM_COLORS, ACCESSORIES} from "../outfits";
 import {useGalleryStore} from "../store";
 
@@ -55,7 +55,6 @@ const OutfitPanel = () => {
 const ThemePanel = () => {
   const theme = useGalleryStore((state) => state.theme);
   const season = useGalleryStore((state) => state.season);
-  const weather = useGalleryStore((state) => state.weather);
   const set = useGalleryStore((state) => state.set);
   const {t} = useTranslation("gallery");
   return (
@@ -76,14 +75,6 @@ const ThemePanel = () => {
         <div className="chips">
           {Object.keys(SEASONS).map((id) => (
             <button key={id} className={`chip${season === id ? " chip--active" : ""}`} onClick={() => set({season: id})}>{t(`seasons.${id}`)}</button>
-          ))}
-        </div>
-      </div>
-      <div className="panel__section">
-        <div className="panel__label">{t("theme.weather")}</div>
-        <div className="chips">
-          {Object.keys(WEATHERS).map((id) => (
-            <button key={id} className={`chip${weather === id ? " chip--active" : ""}`} onClick={() => set({weather: id})}>{t(`weathers.${id}`)}</button>
           ))}
         </div>
       </div>

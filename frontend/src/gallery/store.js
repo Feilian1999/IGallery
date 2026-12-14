@@ -3,7 +3,7 @@ import {sampleExhibition, emptyExhibition, fetchExhibition, buildExhibition} fro
 
 const STORAGE_KEY = "igallery:preferences";
 // Only these keys survive a reload; everything else is session state.
-const PERSISTED_KEYS = ["theme", "season", "weather", "outfit", "musicOn", "volume", "quality", "visited", "cameraMode", "lookSensitivity", "invertY"];
+const PERSISTED_KEYS = ["theme", "season", "outfit", "musicOn", "volume", "quality", "visited", "gardenOpen", "cameraMode", "lookSensitivity", "invertY"];
 
 const loadPreferences = () => {
   try {
@@ -47,12 +47,15 @@ export const useGalleryStore = create((set, get) => ({
 
   theme: "night",
   season: "autumn",
-  weather: "clear",
   outfit: {body: "orange", trim: "silver", accessory: "beret"},
   musicOn: true,
   volume: 0.6,
   quality: "auto",
   visited: [],
+  // the chest behind the stairs has been opened, and the door to the garden with it
+  gardenOpen: false,
+  // {label, at}: a message shown for a few seconds in the middle of the screen
+  notice: null,
 
   graffiti: {color: "#ff5a5f", size: 18, eraser: false},
   graffitiClearToken: 0,

@@ -4,9 +4,10 @@ import {useFrame, useThree} from "@react-three/fiber";
 import {useKeyboardControls} from "@react-three/drei";
 import {runtime, markActive} from "../runtime";
 import {getGalleryState} from "../store";
-import {GRAFFITI, WALL_HEIGHT} from "../layout/mainHall";
+import {GRAFFITI, WALL_HEIGHT, INTRO_PATH} from "../layout/mainHall";
+import {framedSize, inFocusZone} from "../layout/geometry";
 import {stepPlayer, TUNING} from "../player";
-import {enterPortal, openDetail} from "../actions";
+import {enterPortal, openDetail, openGarden} from "../actions";
 import audio from "../audio/AudioEngine";
 
 // radians per second while a turn key is held
@@ -15,11 +16,33 @@ const TURN_SPEED = 2.4;
 // little, and a first person camera gliding in from elsewhere arrives and then stays put.
 const FOLLOW_RATE = {third: 10, firstArrive: 12};
 const PHOTO_PITCH = [-0.9, 0.7];
-const FOCUS_RANGE = 2.3;
+// once a painting is in view, how much further its zone reaches before it lets go
+const FOCUS_SLACK = 0.35;
 const TRAIL_STEP = 0.6;
 const TRAIL_LIMIT = 500;
 const FOOTPRINT_LIMIT = 160;
 const FOLLOW_DISTANCE = 4.8;
+// The third person camera orbits the mascot's head. Looking level puts it a little
+// above and behind; looking down raises it over the mascot, looking up lowers it
+// toward the floor and then tilts it up past the mascot to the sky or the vault.
+// `elevation` is the orbit's angle above the head, from the visitor's pitch.
+const THIRD = {
+  tilt: 0.35,
+  elevation: [-0.62, 1.25],
+  // the camera itself goes no lower than this angle; below it, it tilts up instead
+  lowest: -0.12,
+  // how far above the head the camera looks, per radian of tilting up
+  lift: 7,
+  // and stays this high above the floor
+  floor: 0.35,
+};
+// the pitch range that reaches every elevation and no further, so there is no dead
+// zone to wind back out of
+const THIRD_PITCH = [THIRD.tilt - THIRD.elevation[1], THIRD.tilt - THIRD.elevation[0]];
+const HEAD_HEIGHT = 1.25;
+// while the visitor is turning the view, the third person camera doesn't swing onto a
+// painting in front of them; it does once they've held still this long
+const LOOK_RELEASE_MS = 900;
 const EYE_HEIGHT = 1.55;
 const SEATED_EYE_HEIGHT = 1.12;
 const CROUCH_EYE_HEIGHT = 0.97;
@@ -52,11 +75,6 @@ const DWELL_TO_VISIT_MS = 1500;
 
 const smoothstep = (t) => t * t * (3 - 2 * t);
 
-// The entrance camera move: from outside the door, gliding in to the follow position.
-const INTRO_PATH = [
-  {t: 0, position: [3, 2.3, 21], look: [3, 1.9, 9]},
-  {t: 3.2, position: [3, 2.4, 12.5], look: [3, 1.4, 4.2]},
-];
 const INTRO_BLEND_END = 5.8;
 
 const PlayerController = () => {
@@ -86,6 +104,8 @@ const PlayerController = () => {
     checkpoint: null,
     focusId: null,
     focusSince: 0,
+    // when the visitor last turned the view
+    lookedAt: 0,
     promptKey: null,
     room: null,
   });
@@ -117,13 +137,25 @@ const PlayerController = () => {
   const followPose = (target, look) => {
     const player = runtime.player;
     const yaw = player.heading + Math.PI;
-    const elevation = THREE.MathUtils.clamp(0.48 - player.pitch, 0.1, 1.05);
+    const elevation = THREE.MathUtils.clamp(THIRD.tilt - player.pitch, ...THIRD.elevation);
+    const orbit = Math.max(elevation, THIRD.lowest);
     // rooms with a low roof over the visitor (the festival walkway) set their own ceiling
     const state = getGalleryState();
     const layout = state.exhibition.rooms[state.room].layout;
     const ceiling = layout.CAMERA_CEILING ?? WALL_HEIGHT - 0.45;
-    const fullReach = Math.cos(elevation) * FOLLOW_DISTANCE;
+    const fullReach = Math.cos(orbit) * FOLLOW_DISTANCE;
     let reach = fullReach;
+    // a long room keeps the camera between its walls the same way (the main hall
+    // has two boxes, the corridor and the garden, and uses the one the visitor is in)
+    const box = layout.cameraBoxAt ? layout.cameraBoxAt(player.position.x, player.position.z) : layout.CAMERA_BOX;
+    if (box) {
+      const {minX, maxX, minZ, maxZ} = box;
+      const dx = Math.sin(yaw);
+      const dz = Math.cos(yaw);
+      const room = (position, direction, min, max) =>
+        direction > 1e-6 ? (max - position) / direction : direction < -1e-6 ? (min - position) / direction : Infinity;
+      reach = Math.max(0.6, Math.min(reach, room(player.position.x, dx, minX, maxX), room(player.position.z, dz, minZ, maxZ)));
+    }
     // a round room keeps the camera inside its wall by pulling it in toward the mascot
     if (layout.CAMERA_RADIUS) {
       const dx = Math.sin(yaw);
@@ -134,12 +166,14 @@ const PlayerController = () => {
     }
     // pulled in close, the camera rises and looks past the mascot instead of at its back
     const shortfall = fullReach - reach;
+    const head = HEAD_HEIGHT + player.position.y;
     target.set(
         player.position.x + Math.sin(yaw) * reach,
-        Math.min(1.25 + player.position.y + Math.sin(elevation) * FOLLOW_DISTANCE + shortfall * 0.45, ceiling),
+        THREE.MathUtils.clamp(head + Math.sin(orbit) * FOLLOW_DISTANCE + shortfall * 0.45, player.position.y + THIRD.floor, ceiling),
         player.position.z + Math.cos(yaw) * reach,
     );
-    look.set(player.position.x - Math.sin(yaw) * shortfall * 0.9, 1.25 + player.position.y, player.position.z - Math.cos(yaw) * shortfall * 0.9);
+    const lift = (orbit - elevation) * THIRD.lift;
+    look.set(player.position.x - Math.sin(yaw) * shortfall * 0.9, head + lift, player.position.z - Math.cos(yaw) * shortfall * 0.9);
   };
 
   useFrame((_, delta) => {
@@ -190,7 +224,9 @@ const PlayerController = () => {
     } else if (lookFree && state.mode === "explore") {
       const turn = Number(keys.turnLeft) - Number(keys.turnRight);
       intent.heading += turn * TURN_SPEED * dt - lookX;
+      if (turn || Math.abs(lookX) + Math.abs(lookY) > 0.001) l.lookedAt = now;
       intent.pitch -= lookY;
+      if (state.cameraMode === "third") intent.pitch = THREE.MathUtils.clamp(intent.pitch, ...THIRD_PITCH);
       if (turn) markActive(400);
     }
     if (canMove) {
@@ -203,7 +239,7 @@ const PlayerController = () => {
 
     l.lastPosition.copy(player.position);
     const airTime = player.airTime;
-    stepPlayer(player, intent, dt, room.colliders);
+    stepPlayer(player, intent, dt, room.openColliders && state.gardenOpen ? room.openColliders : room.colliders);
     const moved = Math.hypot(player.position.x - l.lastPosition.x, player.position.z - l.lastPosition.z);
     if (player.moving || moved > 0 || !player.onGround) markActive(400);
 
@@ -276,18 +312,18 @@ const PlayerController = () => {
       const facing = [Math.sin(player.heading), Math.cos(player.heading)];
       // most rooms hang their pieces on walls; one with moving pieces says where each is now
       const {livePosition, FOCUS_RANGE: liveRange} = room.layout;
-      let best = livePosition ? liveRange : FOCUS_RANGE;
+      let best = livePosition ? liveRange : Infinity;
       room.artworks.forEach((entry) => {
         const at = livePosition ? livePosition(entry) : entry.placement.position;
-        const reference = livePosition ? [at[0], at[2]] : entry.spot;
-        const distance = Math.hypot(reference[0] - player.position.x, reference[1] - player.position.z);
+        const held = entry.artwork.id === l.focusId;
+        // a piece on a wall comes into view only from the space just in front of it
+        if (!livePosition && !inFocusZone(entry.placement, framedSize(entry.artwork), player.position.x, player.position.z, held ? FOCUS_SLACK : 0)) return;
+        const distance = Math.hypot(at[0] - player.position.x, at[2] - player.position.z);
         if (distance >= best) return;
-        // in first person, and with pieces that drift past, you also have to be looking roughly at it
-        if (state.cameraMode === "first" || livePosition) {
-          const toArt = [at[0] - player.position.x, at[2] - player.position.z];
-          const toLength = Math.hypot(...toArt) || 1;
-          if ((facing[0] * toArt[0] + facing[1] * toArt[1]) / toLength < 0.55) return;
-        }
+        // and you have to be facing it, not walking along the wall
+        const toArt = [at[0] - player.position.x, at[2] - player.position.z];
+        const toLength = Math.hypot(...toArt) || 1;
+        if ((facing[0] * toArt[0] + facing[1] * toArt[1]) / toLength < (held ? 0.3 : 0.5)) return;
         best = distance;
         focus = entry;
       });
@@ -310,6 +346,7 @@ const PlayerController = () => {
         const distance = Math.hypot(item.position[0] - player.position.x, item.position[1] - player.position.z);
         // some are only in reach from a raised spot, e.g. the top of the stairs
         if (item.minHeight != null && player.position.y < item.minHeight) return;
+        if (item.hideWhen && state[item.hideWhen]) return;
         if (distance < item.radius && distance < best) {
           best = distance;
           interactable = item;
@@ -318,7 +355,7 @@ const PlayerController = () => {
     }
     let prompt = null;
     if (player.seat) prompt = {key: "WASD", label: "prompt.standUp"};
-    else if (interactable) prompt = {key: "F", label: interactable.label};
+    else if (interactable) prompt = {key: interactable.key || "F", label: interactable.label};
     else if (focus) prompt = {key: "Enter", label: "prompt.viewArtwork"};
     const promptKey = prompt ? `${prompt.key}:${prompt.label}` : null;
     if (promptKey !== l.promptKey) {
@@ -336,6 +373,8 @@ const PlayerController = () => {
           player.heading = seat.heading;
         } else if (interactable.type === "portal") {
           enterPortal(interactable.target, interactable.arrival);
+        } else if (interactable.type === "chest") {
+          openGarden();
         } else if (interactable.type === "graffiti") {
           state.set({mode: "graffiti", focusedId: null, prompt: null});
           l.focusId = null;
@@ -400,7 +439,7 @@ const PlayerController = () => {
       );
       // once the camera is at the eyes it is locked to them: any lag here is felt as mouse lag
       follow = l.settled ? 1 : 1 - Math.exp(-dt * FOLLOW_RATE.firstArrive);
-    } else if (focus && room.layout.FOCUS_ZOOM !== false) {
+    } else if (focus && room.layout.FOCUS_ZOOM !== false && now - (l.lookedAt || 0) > LOOK_RELEASE_MS) {
       pose = "focus";
       const {position, normal} = focus.placement;
       const right = [-normal[1], normal[0]];

@@ -19,11 +19,6 @@
     "autumn": "Autumn",
     "winter": "Winter"
   },
-  "weathers": {
-    "clear": "Clear",
-    "rain": "Rain",
-    "snow": "Snow"
-  },
   "outfits": {
     "body": {
       "orange": "Classic orange",
@@ -59,8 +54,7 @@
   },
   "theme": {
     "title": "Gallery theme",
-    "season": "Season outside",
-    "weather": "Weather"
+    "season": "Season outside"
   },
   "settings": {
     "title": "Settings",
@@ -92,7 +86,7 @@
       "map": "Gallery map",
       "photo": "Photo mode",
       "outfit": "Outfit",
-      "theme": "Theme and weather",
+      "theme": "Theme and season",
       "close": "Close panels, leave a mode",
       "crouch": "Hold to crouch and slow down"
     }
@@ -104,7 +98,7 @@
     "toFirstPerson": "First person V",
     "photo": "Photo mode P",
     "outfit": "Outfit C",
-    "theme": "Theme and weather T",
+    "theme": "Theme and season T",
     "musicOff": "Mute music",
     "musicOn": "Play music",
     "settings": "Settings",
@@ -121,7 +115,9 @@
     "toFestival": "Go to the Summer Festival",
     "startGraffiti": "Start drawing",
     "backToMain": "Back to the Main Hall",
-    "toParkour": "Go upstairs to the parkour run"
+    "toParkour": "Go upstairs to the parkour run",
+    "openChest": "Open the chest",
+    "gardenLocked": "The garden is locked; its key is hidden somewhere in the hall"
   },
   "portal": {
     "toAnnex": "→ Floating Room",
@@ -209,6 +205,12 @@
     "visitedGo": "Visited · Click to go",
     "go": "Click to go",
     "close": "Close map",
-    "stairs": "Stairs"
+    "stairs": "Stairs",
+    "chest": "Chest",
+    "formalGarden": "Garden",
+    "fountain": "Fountain"
+  },
+  "notice": {
+    "gardenOpen": "You found the garden key! The door is open, go out and explore"
   }
 }

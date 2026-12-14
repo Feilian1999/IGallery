@@ -11,15 +11,66 @@ import {useGalleryStore, getGalleryState} from "../store";
 import {runtime, markActive} from "../runtime";
 import {openDetail} from "../actions";
 import {lightPoolTexture, haloTexture} from "../textures";
+import {GALLERY_PROPS, useProps, preloadProps, useTinted, repeatedAlongU} from "../models";
 
 export const PAINTING_HEIGHT = 2.0;
-const FRAME = 0.045;
+// the width of the moulding (see blender/build_models.py)
+const FRAME = 0.09;
 const MAT = 0.13;
 const LABEL_GAP = 0.22;
 // Within this distance the full resolution image replaces the preview.
 const SHARP_DISTANCE = 7;
 
 const textureLoader = new THREE.TextureLoader();
+preloadProps(GALLERY_PROPS);
+
+// The moulding's four mitred corners, as [x sign, y sign, rotation about z],
+// and four edges, each one meter long along x and stretched to its side:
+// [x sign, y sign, rotation about z, runs along the width].
+const CORNERS = [[1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI], [1, -1, -Math.PI / 2]];
+const EDGES = [[0, 1, 0, true], [-1, 0, Math.PI / 2, false], [0, -1, Math.PI, true], [1, 0, -Math.PI / 2, false]];
+
+// one repeat of the gilded ornament along the moulding, in meters (blender/gallery.py FRAME_TILE)
+const ORNAMENT_TILE = 0.06;
+
+/**
+ * A moulded frame around an opening of halfWidth by halfHeight, its face toward +z:
+ * a body in the theme's color, with a gilded pearl bead and ribbon-wrapped torus.
+ * @return {Moulding} moulding
+ */
+const Moulding = ({halfWidth, halfHeight, color, gilt}) => {
+  const nodes = useProps(GALLERY_PROPS);
+  const giltMaterial = useTinted(nodes.FrameEdgeGilt.material, gilt);
+  const body = <meshStandardMaterial color={color} roughness={0.38} metalness={0.1} />;
+  return (
+    <group>
+      {CORNERS.map(([sx, sy, rotation]) => (
+        <group key={rotation} position={[sx * halfWidth, sy * halfHeight, 0]} rotation={[0, 0, rotation]}>
+          <mesh geometry={nodes.FrameCornerBody.geometry}>{body}</mesh>
+          <mesh geometry={nodes.FrameCornerGilt.geometry} material={giltMaterial} />
+        </group>
+      ))}
+      {EDGES.map(([sx, sy, rotation, alongWidth]) => {
+        const length = alongWidth ? halfWidth * 2 : halfHeight * 2;
+        // whole repeats only, so the ornament meets the corners in step
+        const repeats = Math.max(1, Math.round(length / ORNAMENT_TILE));
+        return (
+          <group key={rotation} position={[sx * halfWidth, sy * halfHeight, 0]} rotation={[0, 0, rotation]} scale={[length, 1, 1]}>
+            <mesh geometry={nodes.FrameEdgeBody.geometry}>{body}</mesh>
+            <mesh geometry={nodes.FrameEdgeGilt.geometry} material={repeatedAlongU(giltMaterial, repeats)} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+Moulding.propTypes = {
+  halfWidth: PropTypes.number.isRequired,
+  halfHeight: PropTypes.number.isRequired,
+  color: PropTypes.string.isRequired,
+  gilt: PropTypes.string.isRequired,
+};
 
 const usePaintingTexture = (artwork, anchor) => {
   const preview = useTexture(artwork.previewUrl, (texture) => {
@@ -118,11 +169,7 @@ const Painting = ({artwork, placement, anchor, floating = false, poolBounds}) =>
         <meshBasicMaterial map={haloTexture()} color={theme.glow} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </mesh>
       <group onPointerOver={handleOver} onPointerOut={handleOut} onClick={handleClick}>
-        {/* frame */}
-        <mesh position={[0, 0, -0.02]}>
-          <boxGeometry args={[outerWidth, outerHeight, 0.06]} />
-          <meshStandardMaterial color={theme.frame} roughness={0.45} metalness={0.15} />
-        </mesh>
+        <Moulding halfWidth={width / 2 + MAT} halfHeight={PAINTING_HEIGHT / 2 + MAT} color={theme.frame} gilt={theme.gilt} />
         {/* passe-partout */}
         <mesh position={[0, 0, 0.011]}>
           <planeGeometry args={[width + MAT * 2, PAINTING_HEIGHT + MAT * 2]} />
@@ -133,13 +180,14 @@ const Painting = ({artwork, placement, anchor, floating = false, poolBounds}) =>
           <meshStandardMaterial map={texture} roughness={0.7} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={floating ? 0.35 : 0.12} />
         </mesh>
         {floating && (
-          // a floating piece shows the artwork on both faces
+          // a floating piece shows the artwork and its moulding on both faces
           <group rotation={[0, Math.PI, 0]}>
-            <mesh position={[0, 0, 0.051]}>
+            <Moulding halfWidth={width / 2 + MAT} halfHeight={PAINTING_HEIGHT / 2 + MAT} color={theme.frame} gilt={theme.gilt} />
+            <mesh position={[0, 0, 0.011]}>
               <planeGeometry args={[width + MAT * 2, PAINTING_HEIGHT + MAT * 2]} />
               <meshStandardMaterial color="#f4f1ea" roughness={0.95} />
             </mesh>
-            <mesh position={[0, 0, 0.053]}>
+            <mesh position={[0, 0, 0.013]}>
               <planeGeometry args={[width, PAINTING_HEIGHT]} />
               <meshStandardMaterial map={texture} roughness={0.7} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={0.35} />
             </mesh>

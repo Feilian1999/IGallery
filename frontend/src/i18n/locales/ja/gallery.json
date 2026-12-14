@@ -19,11 +19,6 @@
     "autumn": "秋",
     "winter": "冬"
   },
-  "weathers": {
-    "clear": "晴れ",
-    "rain": "雨",
-    "snow": "雪"
-  },
   "outfits": {
     "body": {
       "orange": "クラシックオレンジ",
@@ -59,8 +54,7 @@
   },
   "theme": {
     "title": "ギャラリーのテーマ",
-    "season": "窓の外の季節",
-    "weather": "天気"
+    "season": "窓の外の季節"
   },
   "settings": {
     "title": "設定",
@@ -92,7 +86,7 @@
       "map": "館内マップ",
       "photo": "フォトモード",
       "outfit": "着せ替え",
-      "theme": "テーマと天気",
+      "theme": "テーマと季節",
       "close": "パネルを閉じる・モードを終了",
       "crouch": "押している間しゃがんでゆっくり歩く"
     }
@@ -104,7 +98,7 @@
     "toFirstPerson": "一人称に切り替え V",
     "photo": "フォトモード P",
     "outfit": "着せ替え C",
-    "theme": "テーマと天気 T",
+    "theme": "テーマと季節 T",
     "musicOff": "音楽をオフ",
     "musicOn": "音楽をオン",
     "settings": "設定",
@@ -121,7 +115,9 @@
     "toFestival": "夏祭りへ向かう",
     "startGraffiti": "落書きを始める",
     "backToMain": "メインホールへ戻る",
-    "toParkour": "上の階のパルクールへ"
+    "toParkour": "上の階のパルクールへ",
+    "openChest": "宝箱を開ける",
+    "gardenLocked": "庭への扉は閉まっています。鍵は館内のどこかに"
   },
   "portal": {
     "toAnnex": "→ 浮遊展示室",
@@ -209,6 +205,12 @@
     "visitedGo": "鑑賞済み · クリックで移動",
     "go": "クリックで移動",
     "close": "マップを閉じる",
-    "stairs": "階段"
+    "stairs": "階段",
+    "chest": "宝箱",
+    "formalGarden": "庭",
+    "fountain": "噴水"
+  },
+  "notice": {
+    "gardenOpen": "庭の鍵を見つけた！扉が開いたので、外を散策できます"
   }
 }

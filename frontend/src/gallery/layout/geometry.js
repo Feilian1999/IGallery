@@ -58,3 +58,28 @@ export const slab = ({center, direction = [1, 0], length, width, top, bottom = 0
   const [top0, top1] = Array.isArray(top) ? top : [top, top];
   return {x: center[0], z: center[1], ux, uz, halfLength: length / 2, halfWidth: width / 2, top0, top1, bottom, ...extra};
 };
+
+// A painting's size with its mat and moulding (see Painting: 2 m tall, 0.22 m of
+// mat and frame around), for artworks that give their pixel size.
+const PAINTING_HEIGHT = 2;
+const FRAMING = 0.22 * 2;
+export const framedSize = (artwork) => {
+  const aspect = artwork.width && artwork.height ? artwork.width / artwork.height : 1.3;
+  return [PAINTING_HEIGHT * aspect + FRAMING, PAINTING_HEIGHT + FRAMING];
+};
+
+// Standing here counts as stopping to look at a painting: in front of it, within a
+// body's width of its frame either side, and no further back than a comfortable
+// distance for its height (about 2.2 m for a 2.4 m frame). Anyone further out is
+// walking past. `slack` widens the zone, so a piece already in view doesn't flicker.
+const BODY = 0.38;
+const MAX_DEPTH = 2.4;
+export const inFocusZone = (placement, size, x, z, slack = 0) => {
+  const dx = x - placement.position[0];
+  const dz = z - placement.position[2];
+  const [nx, nz] = placement.normal;
+  const out = dx * nx + dz * nz;
+  const across = Math.abs(dz * nx - dx * nz);
+  const depth = Math.min(MAX_DEPTH, size[1] * 0.75 + BODY) + slack;
+  return out > 0 && out < depth && across < size[0] / 2 + BODY + slack;
+};

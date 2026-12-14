@@ -21,15 +21,16 @@ const inFront = ({position, normal}) => [position[0] + normal[0] * 1.3, position
 
 const MainHallPlan = () => {
   const {t} = useTranslation("studio");
-  const {SOUTH_WALL, PARTITION_PATHS, PLATFORM} = mainHall;
+  const {SOUTH_WALL, NICHES, CORRIDOR, PLATFORM} = mainHall;
   return (
     <>
       <path d={toPath(mainHall.BOUNDARY)} className="admin-plan__floor" />
-      <line x1={SOUTH_WALL.door.from} y1="10" x2={SOUTH_WALL.door.to} y2="10" className="admin-plan__door" />
-      <text x={(SOUTH_WALL.door.from + SOUTH_WALL.door.to) / 2} y="11.3" className="admin-plan__note">{t("exhibition.entrance")}</text>
-      {PARTITION_PATHS.map((path, i) => (
-        <polyline key={i} points={path.map((point) => point.join(",")).join(" ")} fill="none" className="admin-plan__wall" />
+      {NICHES.map((niche) => (
+        <rect key={`${niche.bay}:${niche.side}`} x={niche.side > 0 ? CORRIDOR.halfWidth : -CORRIDOR.halfWidth - CORRIDOR.nicheDepth}
+          y={niche.z - CORRIDOR.nicheWidth / 2} width={CORRIDOR.nicheDepth} height={CORRIDOR.nicheWidth} className="admin-plan__floor" />
       ))}
+      <line x1={SOUTH_WALL.door.from} y1={SOUTH_WALL.z} x2={SOUTH_WALL.door.to} y2={SOUTH_WALL.z} className="admin-plan__door" />
+      <text x={(SOUTH_WALL.door.from + SOUTH_WALL.door.to) / 2} y={SOUTH_WALL.z + 1.3} className="admin-plan__note">{t("exhibition.entrance")}</text>
       <circle cx={PLATFORM.center[0]} cy={PLATFORM.center[1]} r={PLATFORM.radius} className="admin-plan__platform" />
     </>
   );
@@ -52,7 +53,7 @@ const FestivalPlan = () => {
 // The halls whose walls the admins arrange. The annex shows everything on its own.
 const HALLS = {
   main: {
-    eyebrow: "Main Hall", viewBox: "-15.5 -15.5 31 28", Plan: MainHallPlan,
+    eyebrow: "Main Hall", viewBox: "-9 -18 18 37", Plan: MainHallPlan,
     slots: [...slots.main, slots.feature],
     marker: (slotId) => (slotId === slots.feature.id ? mainHall.PLATFORM.center : inFront(mainHall.SLOT_PLACEMENTS[slotId])),
   },

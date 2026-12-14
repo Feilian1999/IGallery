@@ -1,5 +1,5 @@
 // Visual themes for the gallery. Scene colors, lighting and the overlay UI all read from here.
-// Names and captions are translated at render time (gallery:themes.<id>, seasons.<id>, weathers.<id>).
+// Names and captions are translated at render time (gallery:themes.<id>, seasons.<id>).
 const THEMES = {
   night: {
     id: "night",
@@ -15,6 +15,10 @@ const THEMES = {
     reflective: true,
     ceiling: "#1c1a18",
     frame: "#16110d",
+    // multiplies the frames' gold leaf
+    gilt: "#ffffff",
+    // the corridor's plaster, its niche backs and the marble floor, multiplied into their baked colors
+    hall: {plaster: "#bdb3a6", niche: "#6b3436", marble: "#a39d95", cove: "#ffcf96"},
     background: "#0b0a09",
     fog: ["#0b0a09", 22, 55],
     ambient: 0.55,
@@ -42,6 +46,8 @@ const THEMES = {
     reflective: false,
     ceiling: "#f6f5f2",
     frame: "#f7f7f5",
+    gilt: "#f2ede4",
+    hall: {plaster: "#ffffff", niche: "#4a4e55", marble: "#ffffff", cove: "#fff4e4"},
     background: "#e6e3de",
     fog: ["#e6e3de", 30, 70],
     ambient: 0.9,
@@ -68,6 +74,8 @@ const THEMES = {
     reflective: false,
     ceiling: "#e7dccb",
     frame: "#5a3a22",
+    gilt: "#fff3dc",
+    hall: {plaster: "#f3e4cc", niche: "#46553f", marble: "#f2e6d2", cove: "#ffd9a6"},
     background: "#24180f",
     fog: ["#24180f", 26, 60],
     ambient: 0.7,
@@ -83,17 +91,18 @@ const THEMES = {
   },
 };
 
+// The world outside the door by season. `ground` tints the lawn, `hedge` the clipped
+// box, `flowers` the planting in the urns and beds, `hills` the far hills before the
+// sky's haze is mixed in.
 export const SEASONS = {
-  spring: {id: "spring", sky: ["#f7d9e3", "#bcd7f0"], ground: "#9cc184", foliage: ["#f6b7cf", "#f9d2e0", "#e99ab8"], particle: "petal", light: "#ffe9f0"},
-  summer: {id: "summer", sky: ["#8ec8f2", "#e9f6ff"], ground: "#6fa35a", foliage: ["#3f8f4a", "#5aa957", "#2f7a3e"], particle: "firefly", light: "#fff6dc"},
-  autumn: {id: "autumn", sky: ["#f2b27a", "#f8e2c2"], ground: "#a7864f", foliage: ["#d9622b", "#e89a3c", "#b8432a"], particle: "leaf", light: "#ffd9a8"},
-  winter: {id: "winter", sky: ["#c9d6e3", "#eef2f6"], ground: "#e9eef3", foliage: ["#e6edf3", "#d5e0ea", "#f4f7fa"], particle: "snow", light: "#e4eefa"},
-};
-
-export const WEATHERS = {
-  clear: {id: "clear"},
-  rain: {id: "rain"},
-  snow: {id: "snow"},
+  spring: {id: "spring", sky: ["#f7d9e3", "#bcd7f0"], ground: "#a9cf8c", foliage: ["#f6b7cf", "#f9d2e0", "#e99ab8"], particle: "petal", light: "#ffe9f0",
+    hedge: "#ffffff", flowers: ["#f4a3c2", "#ffffff", "#e57fa8"], hills: "#86a877"},
+  summer: {id: "summer", sky: ["#8ec8f2", "#e9f6ff"], ground: "#7fb466", foliage: ["#3f8f4a", "#5aa957", "#2f7a3e"], particle: "firefly", light: "#fff6dc",
+    hedge: "#f2fbea", flowers: ["#e8505f", "#f6d04d", "#ffffff"], hills: "#5c8c58"},
+  autumn: {id: "autumn", sky: ["#f2b27a", "#f8e2c2"], ground: "#b7955a", foliage: ["#d9622b", "#e89a3c", "#b8432a"], particle: "leaf", light: "#ffd9a8",
+    hedge: "#e9dcb0", flowers: ["#e8832f", "#c8432c", "#f2b84b"], hills: "#a8794c"},
+  winter: {id: "winter", sky: ["#c9d6e3", "#eef2f6"], ground: "#eef2f6", foliage: ["#e6edf3", "#d5e0ea", "#f4f7fa"], particle: "snow", light: "#e4eefa",
+    hedge: "#cfdcd8", flowers: ["#eef3f7", "#dfe7ee", "#c9d6e2"], hills: "#cfd9e3"},
 };
 
 export default THEMES;

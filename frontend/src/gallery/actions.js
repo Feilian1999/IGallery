@@ -11,6 +11,15 @@ export const requestInteract = () => {
   markActive();
 };
 
+// The chest's key opens the garden door for good.
+export const openGarden = () => {
+  const state = getGalleryState();
+  if (state.gardenOpen) return;
+  state.set({gardenOpen: true, notice: {label: "notice.gardenOpen", at: Date.now()}});
+  audio.unlock();
+  markActive(3000);
+};
+
 export const openDetail = (id) => {
   const state = getGalleryState();
   state.set({detailId: id, hoveredId: null});

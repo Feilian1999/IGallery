@@ -17,6 +17,9 @@ import {useGalleryStore} from "../store";
 import Panels from "./Panels";
 import {MiniMap} from "./GalleryMap";
 
+// how long a notice (such as finding the garden key) stays on screen
+const NOTICE_MS = 5000;
+
 const ToolButton = ({tip, active, onClick, children}) => (
   <button className={`icon-button${active ? " icon-button--active" : ""}`} data-tip={tip} onClick={onClick} aria-label={tip}>
     {children}
@@ -33,11 +36,18 @@ const Hud = () => {
   const musicOn = useGalleryStore((state) => state.musicOn);
   const cameraMode = useGalleryStore((state) => state.cameraMode);
   const prompt = useGalleryStore((state) => state.prompt);
+  const notice = useGalleryStore((state) => state.notice);
   const detailId = useGalleryStore((state) => state.detailId);
   const pointerLocked = useGalleryStore((state) => state.pointerLocked);
   const set = useGalleryStore((state) => state.set);
   const togglePanel = useGalleryStore((state) => state.togglePanel);
   const {t} = useTranslation("gallery");
+  // a notice stays up for a few seconds
+  React.useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => set({notice: null}), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice, set]);
 
   const artworks = useGalleryStore((state) => state.exhibition.artworks);
   const room = ROOM_INFO[roomId];
@@ -82,6 +92,8 @@ const Hud = () => {
       <MiniMap />
 
       {pointerLocked && cameraMode === "first" && <div className="crosshair" />}
+
+      {notice && <div className="notice glass" key={notice.at}>{t(notice.label)}</div>}
 
       <div className="dock">
         {prompt && (
