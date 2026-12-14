@@ -21,18 +21,30 @@
 
 ![3D 展廳](docs/screenshots/gallery.jpg)
 
-- **自由漫步**：第一人稱視角，WASD 移動、點一下畫面後用滑鼠轉動視角（Esc 放開游標，也可拖曳或用 Q/E、方向鍵轉向），V 可切到第三人稱，空白鍵跳躍、Shift 衝刺、X 蹲下，設定中可調視角靈敏度；靠近畫作會自動聚焦，牆上說明牌顯示作品名稱、作者、角色與描述
+- **自由漫步**：第一人稱視角，WASD 移動、點一下畫面後用滑鼠轉動視角（Esc 放開游標，也可拖曳或用 Q/E、方向鍵轉向），V 可切到第三人稱（鏡頭繞著角色自由轉，往上能看到天空與拱頂），空白鍵跳躍、Shift 衝刺、X 蹲下，設定中可調視角靈敏度；走到畫作正前方並面向它時會自動聚焦（範圍依畫框大小與身體寬度決定，路過不會觸發），牆上說明牌顯示作品名稱、作者、角色與描述
 - **細看作品**：點擊進入細節頁，看原圖、作者標記的細節熱點與作品背後的故事
 - **導覽地圖**：左下角小地圖顯示位置與足跡，`M` 開啟完整地圖，點作品直接前往；看過的作品會點亮並記錄參觀進度
-- **美術館級的展場**：掃描 PBR 材質的地板與牆面、環境光與環境光遮蔽；每幅畫背後有深色主題色牆、頭頂有對準它的投射燈；獨立展牆兩端彎成弧形翼牆，背面是流線柱紋浮雕
-- **三個展廳**：
-  - **主展廳**：中央展台上漂浮旋轉的畫作就是通往「夏日祭典」的入口；還有一面可以留下自己塗鴉的牆
-  - **夏日祭典**：黃昏的環形迴廊圍著枯山水庭園，竹林、盛開的百日紅與漂浮的和傘，天上不時放煙火；作品掛在床之間風格的展示凹室裡，由和紙燈箱打光
-  - **樓上跑酷**：主展廳西北角的樓梯通往樓上，一連串懸在夜空裡的平台要邊跑邊跳才能過，掉下去會回到最近的存檔點；跑到終點才有通往懸浮展廳的門
+- **美術館級的展場**：建築與道具都在 Blender 用程式建模、烘焙材質。主展廳是一條五開間的筒形拱頂長廊：格子天花嵌金色花飾、帶凹槽的壁柱與層疊柱頭、浮雕灰泥牆、黑白大理石拼花地板；每幅畫掛在自己的壁龕裡，由龕頂暗藏的燈打亮
+- **展廳**：
+  - **主展廳**：拱頂長廊，中央展台上漂浮旋轉的畫作就是通往「夏日祭典」的入口；入口旁有一面可以留下自己塗鴉的牆，長廊盡頭的樓梯通往樓上
+  - **庭院**：大門外是一座法式庭園——露台的瓶形欄杆與石甕、碎石步道兩側的修剪樹籬與鑄鐵燈柱、中央的三層噴泉、隨季節換色的花叢，外圍是樹林、遠山與雲。門口一開始被紅絨繩攔著，要先找到藏在館內的小寶箱，打開拿到鑰匙才能出去逛
+  - **夏日祭典**：黃昏的環形迴廊圍著枯山水庭園，竹林、盛開的櫻花樹與飄落的花瓣、漂浮的和傘，天上不時放煙火；作品掛在床之間風格的展示凹室裡，由和紙燈箱打光
+  - **樓上跑酷**：主展廳盡頭的樓梯通往樓上，一連串懸在夜空裡的平台要邊跑邊跳才能過，掉下去會回到最近的存檔點；跑到終點才有通往懸浮展廳的門
   - **懸浮展廳**：畫作在星空下繞著展廳中心緩緩公轉，各有自己的軌道半徑與高度，微微上下飄移；天花板的投影機把正在看的作品投在地面
 - **看得見對面的傳送門**：細金屬拱門裡會即時顯示目的地展廳的景象與展出的畫，換角度看有視差，像一扇真的門
-- **氛圍**：夜間美術館／白盒／暖木三種主題；主展廳、夏日祭典各有自己的配樂，樓上跑酷與懸浮展廳共用一首〈森へ〉，換展廳時交叉淡入；腳步聲、進場運鏡與聚光燈
+- **氛圍**：夜間美術館／白盒／暖木三種主題，門外的景色有春夏秋冬四季；主展廳、夏日祭典各有自己的配樂，樓上跑酷與懸浮展廳共用一首〈森へ〉，換展廳時交叉淡入；腳步聲、進場運鏡與聚光燈
 - **小芽苗**：代表你的圓滾滾小角色，走路會搖擺、跳起來會拉長、落地會壓扁回彈，可以換裝；攝影模式能調整景深拍下自己的參觀照
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/garden.jpg" alt="庭院"></td>
+<td width="50%"><img src="docs/screenshots/festival.jpg" alt="夏日祭典"></td>
+</tr>
+<tr>
+<td><b>庭院</b>：找到寶箱的鑰匙後，從主展廳大門走出去</td>
+<td><b>夏日祭典</b>：枯山水庭園中央的櫻花樹</td>
+</tr>
+</table>
 
 ## 像社群一樣探索作品
 
@@ -66,8 +78,8 @@
 | 功能 | 內容 | 技術 |
 |---|---|---|
 | 網站 | 首頁、作品頁、作者個人頁、排行榜、通知；手機版 | React 19、MUI、hash 路由 |
-| 3D 展廳 | 三個展廳、角色操控、碰撞、導覽地圖、攝影模式 | Three.js、React Three Fiber、drei、Zustand |
-| 展場質感 | 掃描 PBR 材質、程序生成的弧形展牆與浮雕、投射燈與接觸陰影 | Poly Haven CC0 材質（WebP）、ExtrudeGeometry、烘焙頂點光影 |
+| 3D 展廳 | 四個展廳與庭院、角色操控、碰撞、導覽地圖、攝影模式 | Three.js、React Three Fiber、drei、Zustand |
+| 3D 模型 | 拱頂長廊、庭院、祭典與展廳道具用程式建模，Cycles 烘焙成顏色（含環境光遮蔽）、金屬粗糙度與法線貼圖 | Blender（bpy）、glTF＋WebP 貼圖、Poly Haven CC0 材質 |
 | 光影與後製 | 環境光、環境光遮蔽、光暈、景深、暗角、反射地板 | drei Environment／Lightformer、N8AO、postprocessing、MeshReflectorMaterial |
 | 傳送門 | 門內即時渲染目的地展廳，有視差 | drei MeshPortalMaterial |
 | 音效與配樂 | 各展廳配樂交叉淡入、即時合成音樂、腳步聲 | Web Audio API |
@@ -103,6 +115,7 @@ npm run dev
 | `npm run typecheck` | 檢查 API 的 TypeScript 型別 |
 | `npm run db:seed` | 資料庫是空的時候匯入範例作品（有設定 `DATABASE_URL` 就匯入到 Neon） |
 | `npm run build` | 建置正式版前端 |
+| `npm run build:models` | 用 Blender 重新建模並烘焙 `public/models/` 裡的 3D 模型（需要安裝 Blender，路徑不同時設定 `BLENDER`；只建一組就在後面加名稱，例如 `npm run build:models -- corridor`） |
 
 ## 部署到 Vercel
 
@@ -149,4 +162,6 @@ npm run dev
 | 印象・日出 | 克勞德・莫內 | 1872 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg) |
 | 吻 | 古斯塔夫・克林姆 | 1907–1908 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg) |
 
-展廳的地板與牆面材質來自 [Poly Haven](https://polyhaven.com/)（CC0）：`concrete_floor_worn_001`、`laminate_floor_02`、`plaster_grey_04`，轉成可依主題染色的 WebP 放在 `frontend/public/textures/`。
+3D 模型的部分材質來自 [Poly Haven](https://polyhaven.com/)（CC0）：`bark_brown_02`、`rock_boulder_dry`、`rock_face`、`japanese_cedar_planks`、`rosewood_veneer1`、`rough_wood`、`brown_leather`。建模時自動下載到 `frontend/blender/.cache/`（不進版控），和程序生成的材質一起烘焙進模型貼圖。
+
+主展廳走廊也可以單獨在 Blender 裡打開：把 [`frontend/blender/corridor.py`](frontend/blender/corridor.py) 貼進 Text Editor 執行，會建好整條走廊、燈光與鏡頭，按 F12 即可算圖；檔頭的 `RELIEF_DENSITY`／`RELIEF_STRENGTH` 調浮雕密度與深淺，`BAY_COUNT × BAY_LENGTH` 決定走廊長度。
